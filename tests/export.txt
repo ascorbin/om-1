@@ -1,6 +1,22 @@
 # The loop out to a computer for a .mid (0.3.1): two layers recorded, the computer asks with F0 7D 68 31 4C F7,
 # and every frame comes out (tests/run_tests.sh reads them back with tools/h1_loop_mid.py and checks the file)
 wait 600
+# OM-1: every key at one velocity (KEY VEL 127), so the keys play at the contact, as in h1. (The simulator's strum
+# presses keys without the readings that TOUCH plays from; tests/touch.txt has those.)
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn K3 1
+wait 200
+turn K3 1
+wait 200
+tap HOME
+tap SAVE
+wait 600
 tap REC
 wait 100
 key 12 down

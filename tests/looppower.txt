@@ -1,6 +1,22 @@
 # The loop kept through a power-off while it plays (#39): it goes into its ring in the data area a page a frame
 # (app.c, ring_step), so a loop never stopped is there after a power-off. Run by tests/run_tests.sh in fm1-base's
-# host simulator: ./build.sh --host, then app/build/host/h1_host tests/looppower.txt app/build/host
+# (4200 ms after each start: OM-1's intro and its notes are over.) host simulator: ./build.sh --host, then app/build/host/om1_host tests/looppower.txt app/build/host
+wait 600
+# OM-1: every key at one velocity (KEY VEL 127), so the keys play at the contact, as in h1. (The simulator's strum
+# presses keys without the readings that TOUCH plays from; tests/touch.txt has those.)
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn K3 1
+wait 200
+turn K3 1
+wait 200
+tap HOME
+tap SAVE
 wait 600
 # a take: REC arms, a key starts it, REC closes it and the loop plays on
 tap REC
@@ -22,7 +38,7 @@ expect data.0xC8002 0x4C
 expect data.0xC8003 0x52
 # a power-off while it still plays, and on again: the loop is there, and PLAY plays it
 power
-wait 600
+wait 4200
 tap PLAY
 peakreset
 wait 3000
@@ -38,7 +54,7 @@ tap REC
 wait 3000
 expect data.0xC8B00 0x48
 power
-wait 600
+wait 4200
 tap PLAY
 peakreset
 wait 3000
@@ -57,7 +73,7 @@ wait 350
 expect data.0xC9700 <255
 expect data.0xC9600 255
 power
-wait 600
+wait 4200
 tap PLAY
 peakreset
 wait 3000
@@ -107,7 +123,7 @@ strum 0 15 30
 wait 300
 tap REC
 # (timed so the overdub lands while the take's save is under way)
-wait 240
+wait 250
 tap REC
 key 17 down
 wait 200
@@ -142,7 +158,7 @@ wait 2000
 expect loop_size 636
 expect data.0xD0703 0x58
 power
-wait 600
+wait 4200
 expect loop_size 636
 tap PLAY
 peakreset

@@ -1,0 +1,109 @@
+# OM-1 in the host simulator: the start-up picture and its notes, then velocity from the keys.
+#   ./build.sh --host, then app/build/host/om1_host tests/touch.txt app/build/host
+wav intro.wav
+wait 420
+shot intro1.png
+wait 1000
+shot intro2.png
+wait 1000
+shot intro3.png
+wait 1300
+shot intro4.png
+expect peak_db_min -40
+wait 700
+wavstop
+shot after.png
+wait 800
+# a key struck softly, then hard (0 = F3: MIDI note 53, 0x35)
+out
+key 0 down 20
+wait 60
+expect_vel 12 28
+key 0 up
+wait 300
+out
+key 0 down 120
+wait 60
+expect_vel 114 127
+key 0 up
+wait 300
+# a key of the top row (no converter: probed at its contact)
+out
+key 22 down 60
+wait 60
+expect_vel 50 70
+key 22 up
+wait 300
+expect_ons 3
+# every key plays once, at its own velocity
+key 1 down 30
+wait 60
+expect_vel 21 39
+key 1 up
+wait 60
+key 4 down 45
+wait 60
+expect_vel 36 54
+key 4 up
+wait 60
+key 7 down 60
+wait 60
+expect_vel 51 69
+key 7 up
+wait 60
+key 11 down 75
+wait 60
+expect_vel 66 84
+key 11 up
+wait 60
+key 15 down 90
+wait 60
+expect_vel 81 99
+key 15 up
+wait 60
+key 19 down 105
+wait 60
+expect_vel 96 114
+key 19 up
+wait 60
+key 20 down 70
+wait 60
+expect_vel 61 79
+key 20 up
+wait 60
+key 26 down 100
+wait 60
+expect_vel 91 109
+key 26 up
+wait 60
+expect_ons 8
+# a chord, struck unevenly
+key 0 down 100
+key 4 down 40
+key 7 down 70
+wait 80
+key 0 up
+key 4 up
+key 7 up
+wait 200
+expect_ons 3
+# PLAY's KEY VEL on 127: every key at full, however it is struck
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 100
+shot play.png
+turn K3 1
+wait 200
+turn K3 1
+wait 200
+shot play127.png
+out
+key 0 down 20
+wait 60
+expect_out USB 90 35 7F
+key 0 up
+wait 100

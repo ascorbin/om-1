@@ -259,7 +259,15 @@ enum { PG_HOME, PG_FX, PG_KEYS, PG_ENV, PG_LFO, PG_GLO, PG_ARP, PG_SEQ, PG_MIDI,
 enum { OPT_CHAN, OPT_BEND, OPT_WHEEL, OPT_PEDAL, OPT_ANIM, OPT_EGGS, OPT_SCREEN, OPT_LEDS,
        OPT_FX, OPT_MAXVOL, OPT_KEYVEL, OPT_TRANS, NOPT };   /* (0.4.0: the PLAY page, from OPT_FX; LEDS 2 = SCALE) */
 #define TRANS_MID 12             /* OPT_TRANS: semitones + 12 (12: none) */
-extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys play at */
+extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys play at; 0: as they are struck */
+/* OM-1: KEY VEL starts on TOUCH. Saved so that h1's states still read: its 0 (127, never set) is TOUCH now, its
+ * 1..6 are what they were, and 127, SOFT and HARD are 7, 8 and 9 (h1.c, opt_pack). */
+enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
+#define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
+#define OM1_NAME "OM-1"
+#define OM1_VERSION "0.01"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define INTRO_MS 4000u
+#define INTRO_CUE_MS 300u        /* the notes begin a moment in, once the output is up */
 extern uint8_t opt[NOPT];
 void opt_unpack(void);
 void opt_pack(void);
@@ -326,7 +334,7 @@ int seq_accent(int tick_in_bar);                 /* 2 the bar's first beat, 1 an
  * Only what is played counts (the keys, MIDI in, the arpeggiator): a loop or a pattern going round sets
  * nothing off. And each goes off once, and is ready again when the playing has stopped for a moment or
  * the keys are let go, so the arpeggiator does not set it off every time round either. */
-enum { CUE_TILT, CUE_PIP, CUE_TURBO, CUE_ORBIT, CUE_COZY, CUE_KOI, CUE_HAUNT, NCUE };
+enum { CUE_TILT, CUE_PIP, CUE_TURBO, CUE_ORBIT, CUE_COZY, CUE_KOI, CUE_HAUNT, CUE_INTRO, NCUE };
 #define eng_cue(i) eng_post(EV_CUE, (i))
 uint32_t eng_cues(void);                         /* cues started so far (tests/eggs.c) */
 

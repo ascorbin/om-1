@@ -21,6 +21,15 @@ void h1_init(uint32_t sample_rate);
 
 /* main loop side */
 void h1_key(int key, int down);                  /* key 0 = F3 */
+/* OM-1: the same with how hard the key was struck, 1..127 (0: no reading, taken as KEY_VEL_NONE). PLAY's KEY VEL
+ * says whether it counts (SOFT, TOUCH, HARD) or every key plays at one velocity. */
+void h1_key_vel(int key, int down, int vel);
+int h1_key_touch(void);                          /* KEY VEL is on the keys' touch: the port reads it */
+int h1_key_curve(void);                          /* and how: -3 SOFT, 0 TOUCH, +3 HARD (fm1-base's touch_curve) */
+/* OM-1: the start-up picture (name and version, INTRO_MS long) with its few notes. Asked for before the first
+ * h1_frame; without it the core starts on the instrument, as h1 does. */
+void h1_intro(void);
+int h1_intro_on(void);
 void h1_button(int btn, int down);
 void h1_encoder(int enc, int detents);           /* + = clockwise */
 void h1_midi(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI in: notes with their velocity, CC 20-23 the

@@ -1,6 +1,6 @@
 # USB host (fm1.toml usb_host): OCT- and OCT+ held a second turn the USB port into a host for a USB-MIDI keyboard,
 # and again back to the computer. Run by tests/run_tests.sh in fm1-base's host simulator:
-#   ./build.sh --host, then app/build/host/h1_host tests/usbhost.txt app/build/host
+#   ./build.sh --host, then app/build/host/om1_host tests/usbhost.txt app/build/host
 wait 600
 listen
 # a tap of both is still the middle octave, and no host

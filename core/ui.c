@@ -47,7 +47,7 @@ static const char *const O_SCREEN[] = {"AUTO", "FAST", "SAFE"};
 static const char *const O_LEDS[] = {"PLAYED", "SEQ", "SCALE"};
 static const char *const O_FXALL[] = {"EACH", "ALL"};
 static const char *const O_MAXVOL[] = {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%"};
-static const char *const O_KEYVEL[] = {"127", "112", "96", "80", "64", "48", "32"};
+static const char *const O_KEYVEL[] = {"SOFT", "TOUCH", "HARD", "127", "112", "96", "80", "64", "48", "32"};
 
 /* in the order of the buttons that open them, reading the panel's two rows left to right */
 const PageDef pages[NPAGE] = {
@@ -73,7 +73,7 @@ const PageDef pages[NPAGE] = {
                {"SCREEN", PK_ENUM, 2, 0, 0, O_SCREEN}, {"LEDS", PK_ENUM, 2, 0, 0, O_LEDS}}},
     /* 0.4.0: FX for every instrument at once, a cap on the volume, the panel keys' velocity, a transpose */
     {"PLAY", {{"FX", PK_ENUM, 1, 0, 0, O_FXALL}, {"MAX VOL", PK_ENUM, 8, 0, 0, O_MAXVOL},
-              {"KEY VEL", PK_ENUM, 6, 0, 0, O_KEYVEL}, {"TRANSP", PK_INT, 24, 0, -TRANS_MID, 0}}},
+              {"KEY VEL", PK_ENUM, NKV - 1, 0, 0, O_KEYVEL}, {"TRANSP", PK_INT, 24, 0, -TRANS_MID, 0}}},
 };
 static const ParamDef P_GRID = {"GRID", PK_ENUM, 2, 0, 0, O_GRID};
 
@@ -527,7 +527,11 @@ static APART void draw_layview(void)
     }
 }
 
-SMALL void h1_key(int key, int down)
+int h1_key_touch(void) { return !KEYVEL[opt[OPT_KEYVEL]]; }
+int h1_key_curve(void) { return opt[OPT_KEYVEL] == KV_SOFT ? -3 : (opt[OPT_KEYVEL] == KV_HARD ? 3 : 0); }
+void h1_key(int key, int down) { h1_key_vel(key, down, 127); }
+
+SMALL void h1_key_vel(int key, int down, int vel)
 {
     if (key < 0 || key >= H1_NKEYS)
         return;
@@ -540,7 +544,9 @@ SMALL void h1_key(int key, int down)
         note = iclamp(note, 0, 127);
         key_down[key] = 1;
         key_note[key] = (uint8_t)note;
-        eng_post_note(1, note, KEYVEL[opt[OPT_KEYVEL]], 0);   /* (PLAY's KEY VEL: 127 unless set) */
+        if (!h1_key_touch())
+            vel = KEYVEL[opt[OPT_KEYVEL]];       /* (PLAY's KEY VEL: one velocity for every key) */
+        eng_post_note(1, note, vel > 0 ? vel : KEY_VEL_NONE, 0);
     } else if (key_down[key]) {
         key_down[key] = 0;
         eng_post(EV_NOTE_OFF, key_note[key]);
@@ -1437,6 +1443,69 @@ static void draw_page(void)
     }
 }
 
+/* ---- OM-1's start-up picture ------------------------------------------------------------------
+ * The name, and a ring that goes out from it with each of the cue's notes (synth.c CUES, CUE_INTRO: the times
+ * here are where its segments begin). The instrument waits behind it and comes up when it is over; the keys
+ * already play. */
+static uint8_t intro;                            /* 0 no, 1 asked for, 2 up, 3 up and its notes begun */
+static uint32_t intro_at;
+static const uint16_t INTRO_NOTE[] = {0, 300, 500, 700, 900, 1400};
+void h1_intro(void) { intro = 1; }
+int h1_intro_on(void) { return intro != 0; }
+
+static APART void draw_intro(uint32_t ms)
+{
+    f32 t = (f32)ms * 0.001f, a = smooth01(t / 0.25f) * (1.0f - smooth01((t - 3.6f) / 0.4f)), w, x, hit = 0.0f;
+    uint32_t i;
+    g_mode(G_MAX);
+    g_dim(a);
+    for (i = 0; i < sizeof INTRO_NOTE / sizeof INTRO_NOTE[0]; i++) {
+        f32 age = t - (f32)(INTRO_CUE_MS + INTRO_NOTE[i]) * 0.001f, k;
+        if (age < 0.0f)
+            continue;
+        k = 1.0f - age / 1.7f;
+        if (k > 0.0f)
+            g_ring(120.0f, 108.0f, 14.0f + 105.0f * ease_out(age / 1.7f), 1.0f + 5.0f * k, 0.75f * k);
+        hit = maxf(hit, 1.0f - age / 0.25f);
+    }
+    g_mode(G_PAINT);                             /* black round the letters keeps them clear of the rings */
+    g_text(120.0f, 78.0f, OM1_NAME, 60.0f, 20.0f, 0.0f, 1);
+    g_rect(76.0f, 158.0f, 88.0f, 30.0f, 0.0f);
+    g_mode(G_MAX);
+    g_text(120.0f, 78.0f, OM1_NAME, 60.0f, 8.0f + 3.0f * hit, 1.0f, 1);
+    w = 14.0f + g_text_w(OM1_VERSION, 18.0f);    /* "v0.01": a small v, then the number */
+    x = 120.0f - w * 0.5f;
+    g_line(x, 170.0f, x + 4.5f, 182.0f, 2.2f, 0.8f);
+    g_line(x + 4.5f, 182.0f, x + 9.0f, 170.0f, 2.2f, 0.8f);
+    g_text(x + 14.0f, 164.0f, OM1_VERSION, 18.0f, 2.2f, 0.8f, 0);
+    g_dim(1.0f);
+}
+
+/* 1 while the picture is up */
+static int intro_frame(void)
+{
+    uint32_t ms;
+    if (!intro)
+        return 0;
+    if (intro == 1) {
+        intro = 2;
+        intro_at = now;
+    }
+    ms = now - intro_at;
+    if (intro == 2 && ms >= INTRO_CUE_MS) {
+        intro = 3;
+        eng_cue(CUE_INTRO);
+    }
+    if (ms >= INTRO_MS) {
+        intro = 0;
+        return 0;
+    }
+    name_t = 0.0f;                               /* (the instrument comes up as new afterwards) */
+    vis.enter = 0.0f;
+    draw_intro(ms);
+    return 1;
+}
+
 void ui_frame(uint32_t now_ms)
 {
     f32 dt;
@@ -1494,6 +1563,8 @@ void ui_frame(uint32_t now_ms)
     g_mode(G_MAX);
     g_dim(1.0f);
     g_origin(0.0f, 0.0f);
+    if (intro_frame())
+        return;
     if (page == PG_HOME) {
         /* the art sits back while the name is up, then comes forward */
         g_dim(name_t < 0.55f ? 0.3f : 0.3f + 0.7f * smooth01((name_t - 0.55f) / 0.4f));

@@ -1,3 +1,47 @@
+# OM-1 v0.01
+
+Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
+Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal.
+
+**Stand: im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu gegenüber h1
+
+- **Velocity von den Tasten.** Wie fest eine Taste angeschlagen wird, bestimmt Lautstärke und Helligkeit. Der Wert
+  geht auch über USB-MIDI hinaus und wird von Loop und Step-Sequencer aufgenommen. F3 bis C5 werden beim
+  Herunterdrücken gemessen, die sieben Tasten darüber beim Kontakt (wie in CTL-1).
+- **PLAY-Seite, KNOB 3 (KEY VEL):** SOFT (leichter Anschlag reicht), TOUCH (Standard), HARD (man muss fester
+  spielen), oder ein fester Wert von 127 bis 32. 127 spielt wie h1. Zur PLAY-Seite: SEQ drücken, dann SELECT drei
+  Schritte weiter.
+- **Intro:** vier Sekunden "OM-1 v0.01" mit einer kleinen Tonfolge. Die Tasten spielen schon währenddessen.
+- Eigene Kennung `FM-1_1513` (ob sie frei ist, vor einer Veröffentlichung auf thefirmwarehub.com prüfen).
+
+Einstellungen und Loops von h1 0.4.0 werden übernommen. Aftertouch aus CTL-1 ist noch nicht dabei.
+
+## Bauen
+
+Die `.fwsc` zum Installieren braucht JieLis Toolchain (nur Linux x86-64) und das AC79 SDK. Am einfachsten baut GitHub:
+
+1. Den Ordner als eigenes Repository auf GitHub pushen (mit dem Submodul `base`).
+2. `.github/workflows/ci.yml` testet und baut bei jedem Push auf `main`. Unter **Actions** liegt danach
+   `om1-dev-build` mit `om1.fwsc`.
+
+Selbst bauen: die Schritte stehen in `ci.yml`, danach `./build.sh`. Tests ohne Toolchain: `sh tests/run_tests.sh`.
+
+Installieren: `pip3 install mido python-rtmidi`, dann `python3 base/tools/fm1_install.py om1.fwsc`.
+
+Wo etwas steht: Tasten `app/app.c` (touch_apply, touch_events, input), KEY VEL `core/h1.c` und `core/ui.c`,
+Intro-Bild `core/ui.c` (draw_intro), Tonfolge `core/synth.c` (CUES, letzter Eintrag).
+
+## Lizenzen
+
+h1 und die Änderungen: MIT. fm1-base mit der Anschlagserkennung (`base/lib/touch.c`) und felucca-bsp: MPL-2.0,
+unverändert.
+
+---
+
+*Ab hier das README von h1 0.4.0. Es gilt weiter, bis auf Name, Kennung, Installation über den Firmware Hub und KEY VEL.*
+
 # h1 (or handy-1)
 
 Custom firmware for the M-VAVE FM-1. Sixteen instruments with dynamic visuals. Eight algorithms 

@@ -733,6 +733,8 @@ static const uint8_t CUES[] = {
     CW_SQR | CW_CHOP, 45, 43, 13, 0xCC, CW_SQR, 43, 43, 7, 0x00,                                 /* KOI: the frog */
     CW_SQR | CW_CHOP, 47, 44, 22, 0xD0, CW_END,
     CW_NOISE, 112, 98, 5, 0xB8, CW_NOISE, 74, 52, 60, 0xF9, CW_NOISE, 52, 40, 170, 0x90, CW_END, /* HAUNT: thunder */
+    CW_SIN, 62, 62, 30, 0xD6, CW_SIN, 69, 69, 20, 0xD6, CW_SIN, 74, 74, 20, 0xD6,                /* OM-1's intro (ui.c INTRO_NOTE) */
+    CW_SIN, 81, 81, 20, 0xC6, CW_SIN, 78, 78, 50, 0xD4, CW_SIN, 86, 86, 150, 0xC0, CW_END,
 };
 #define CUE_AMP 0.3f
 static const uint8_t *cue_p;                     /* the segment sounding, 0: none */

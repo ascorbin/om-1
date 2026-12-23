@@ -1,5 +1,11 @@
 # Changelog
 
+## OM-1 0.01
+
+Made from h1 0.4.0. Velocity from the keys (fm1-base's lib/touch, CTL-1's settings): KEY VEL on the PLAY page has
+SOFT, TOUCH (the default) and HARD beside its fixed values. A start-up picture of four seconds with a few notes.
+Identity `FM-1_1513`. Not yet tried on an FM-1.
+
 ## 0.4.0
 
 Identity `FM-1_481000400`. What the GitHub issues and Reddit asked for most, USB audio stems, and the

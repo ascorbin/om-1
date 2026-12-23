@@ -40,8 +40,10 @@ static void defaults(void)
 }
 
 uint8_t opt[NOPT];
-static const uint8_t OPT_MAX[NOPT] = {16, 2, 1, 1, 1, 1, 2, 2, 1, 8, 6, 24};
-const uint8_t KEYVEL[7] = {127, 112, 96, 80, 64, 48, 32};
+static const uint8_t OPT_MAX[NOPT] = {16, 2, 1, 1, 1, 1, 2, 2, 1, 8, NKV - 1, 24};
+const uint8_t KEYVEL[NKV] = {0, 0, 0, 127, 112, 96, 80, 64, 48, 32};
+static const uint8_t KV_LOAD[NKV] = {KV_TOUCH, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, KV_127, KV_SOFT, KV_HARD};
+static const uint8_t KV_SAVE[NKV] = {8, 0, 9, 7, 1, 2, 3, 4, 5, 6};   /* (the other way) */
 
 /* rsv[0]: the channel (0 all, 1..16), PEDAL << 5, WHEEL << 6, LEDS << 7. rsv[1]: BEND, ANIM << 2, EGGS << 3,
  * SCREEN << 4, FX << 6, LEDS' SCALE << 7 (0.4.0). rsv[2]: MAXVOL, KEYVEL << 4. rsv[3]: TRANS + 4 (0.4.0; never
@@ -64,7 +66,7 @@ SMALL void opt_unpack(void)
     if (st.rsv[1] >> 7)
         opt[OPT_LEDS] = 2;
     opt[OPT_MAXVOL] = st.rsv[2] & 15u;
-    opt[OPT_KEYVEL] = st.rsv[2] >> 4 & 15u;
+    opt[OPT_KEYVEL] = (st.rsv[2] >> 4) < NKV ? KV_LOAD[st.rsv[2] >> 4] : KV_TOUCH;
     opt[OPT_TRANS] = st.rsv[3] ? (uint8_t)((st.rsv[3] & 31u) - 4u) : TRANS_MID;
     for (i = 0; i < NOPT; i++)
         if (opt[i] > OPT_MAX[i])
@@ -77,7 +79,7 @@ SMALL void opt_pack(void)
     st.rsv[0] = (uint8_t)(opt[OPT_CHAN] | opt[OPT_PEDAL] << 5 | opt[OPT_WHEEL] << 6 | (opt[OPT_LEDS] == 1) << 7);
     st.rsv[1] = (uint8_t)(opt[OPT_BEND] | opt[OPT_ANIM] << 2 | opt[OPT_EGGS] << 3 | opt[OPT_SCREEN] << 4
                           | opt[OPT_FX] << 6 | (opt[OPT_LEDS] == 2) << 7);
-    st.rsv[2] = (uint8_t)(opt[OPT_MAXVOL] | opt[OPT_KEYVEL] << 4);
+    st.rsv[2] = (uint8_t)(opt[OPT_MAXVOL] | KV_SAVE[opt[OPT_KEYVEL] < NKV ? opt[OPT_KEYVEL] : KV_TOUCH] << 4);
     st.rsv[3] = (uint8_t)(opt[OPT_TRANS] + 4u);  /* (4..28: never 0, so 0 is an older state's "none") */
 }
 

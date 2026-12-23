@@ -147,12 +147,45 @@ static void usb_news(void)
         h1_midi(0xB0, 123, 0);
 }
 
+/* The keys' velocity (OM-1): fm1-base's lib/touch, with the settings CTL-1 was tuned to by playing. The twenty
+ * keys F3 to C5 are read as they go down: their presses and releases come from there, in order, a few ms after
+ * the contact. The seven above them have no converter: they play at the contact, with a velocity probed at it.
+ * PLAY's KEY VEL picks the curve, or one velocity for every key; then the readings are off, as in h1. */
+static uint32_t remote_was;                                 /* keys held from the computer (fm1_remote): no reading */
+static void touch_apply(void)
+{
+    int k, want = h1_key_touch();
+    touch_curve(h1_key_curve());
+    if (want == touch_is_on())
+        return;
+    for (k = 0; k < NKEYS; k++)                             /* the keys change hands: all up */
+        h1_key_vel(k, 0, 0);
+    touch_on(want);
+}
+static void touch_events(void)
+{
+    touch_ev_t e;
+    while (touch_take(&e)) {
+        h1_key_vel(e.key, 0, 0);                            /* (a press with no release before it: struck again) */
+        if (e.type == TOUCH_PRESS)
+            h1_key_vel(e.key, 1, e.vel);
+    }
+}
+
 static void input(void)
 {
-    uint32_t keys = plat_keys(), btn = plat_buttons(), k;
+    uint32_t keys, btn = plat_buttons(), k;
+    touch_apply();
+    keys = plat_keys();
     for (k = 0; k < NKEYS; k++)
-        if ((keys ^ keys_was) >> k & 1u)
-            h1_key((int)k, (int)(keys >> k & 1u));
+        if ((keys ^ keys_was) >> k & 1u) {
+            int down = (int)(keys >> k & 1u);
+            if (touch_is_on() && touch_sensed(k) && !((remote_was | plat_remote_keys()) >> k & 1u))
+                continue;                                   /* its press comes from its readings (touch_events) */
+            h1_key_vel((int)k, down, down && touch_is_on() ? touch_vel_contact(k) : 0);
+        }
+    remote_was = plat_remote_keys();
+    touch_events();
     for (k = 0; k < NB; k++)
         if ((btn ^ btn_was) >> k & 1u)
             h1_button((int)k, (int)(btn >> k & 1u));       /* B_* and H1_BTN_* are the same order */
@@ -175,6 +208,7 @@ static void input(void)
 #include <stdlib.h>
 #include <string.h>
 static void ring_dump(void);
+static int key_vel_last, key_ons;                                  /* the last note-on sent out (midi_send) */
 static int host_bad_start;                                  /* the tests' "badstart": the next start is one */
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
@@ -191,6 +225,23 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (!strcmp(cmd, "ring")) {                  /* ring: where the loop's record is, and each slot's fill */
         ring_dump();
+        return 1;
+    }
+    if (!strcmp(cmd, "expect_ons")) {            /* expect_ons N: note-ons sent since the last expect_ons */
+        if (key_ons != atoi(a)) {
+            printf("FAIL expect_ons %s, got %d\n", a, key_ons);
+            exit(1);
+        }
+        printf("  ok note-ons %d\n", key_ons);
+        key_ons = 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "expect_vel")) {            /* expect_vel LO HI: the last key's velocity, as it was played */
+        if (key_vel_last < atoi(a) || key_vel_last > atoi(b)) {
+            printf("FAIL expect_vel %s..%s, got %d\n", a, b, key_vel_last);
+            exit(1);
+        }
+        printf("  ok velocity %d in %s..%s\n", key_vel_last, a, b);
         return 1;
     }
     if (strcmp(cmd, "badstart"))
@@ -229,6 +280,10 @@ static void midi_send(uint8_t status, uint8_t d1, uint8_t d2)
 {
     uint32_t pkt = (uint32_t)(status >> 4) | (uint32_t)status << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24;
     uint32_t room = plat_midi_out_room(TO_USB);
+#ifdef PLAT_HOST
+    if ((status & 0xF0u) == 0x90u)
+        key_vel_last = d2, key_ons++;
+#endif
     int off = (status & 0xF0u) == 0x80u || (status == 0xB0u && d1 == 123u);
     if (off ? room > 0u : room > MIDI_SPARE)
         plat_midi_send(pkt, TO_USB);
@@ -642,7 +697,11 @@ void app_splash(void)
 #endif
 }
 
-void app_ui_init(void) { lcd_fill(0, 0, 240, 240, 0); }
+void app_ui_init(void)
+{
+    lcd_fill(0, 0, 240, 240, 0);
+    h1_intro();
+}
 
 static void ex_step(void);
 static uint32_t dirty_ms;                   /* when the state was first waiting to be saved, with no note sounding */
