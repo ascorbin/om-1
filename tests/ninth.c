@@ -5,7 +5,7 @@
  *   ALGORITHM     LAVA turns through nine, every other instrument through eight
  *   HOOVER        sounds, about as loud as LAVA's other algorithms
  *   version 8     a 0.2.2 state loads: its knobs, its steps' and layers' parts read the old way
- *   slots         a version 9 state saved with fewer instruments: the ones after come up as new
+ *   slots         a state saved with fewer instruments: the ones after come up as new
  *   loop v1       a 0.2.2 loop loads, its notes' parts read the old way
  *   round trip    HOOVER, its knobs and a loop played on it come back from a save */
 #define _POSIX_C_SOURCE 200809L
@@ -176,7 +176,7 @@ int main(void)
     tap(H1_BTN_PLAY);
     go(100);
     p = (const uint8_t *)h1_state(&size);
-    CHECK(size == sizeof(H1State), "the state is version 9's size");
+    CHECK(size == sizeof(H1State), "the state is one H1State");
     memcpy(blob, p, size);
     p = (const uint8_t *)h1_loop(&lsize);
     memcpy(lblob, p, lsize);
@@ -195,7 +195,7 @@ int main(void)
     go(1500);
     CHECK(energy > 0.0, "and it plays");
 
-    /* ---- a version 9 state saved with fewer instruments than there are now (as a 0.3.0 state will be once
+    /* ---- a state saved with fewer instruments than there are now (as a 0.3.0 state will be once
      * instruments are added): the ones after come up as new, the rest as saved ---- */
     h1_init(44100);
     to(12, 2);
@@ -203,7 +203,7 @@ int main(void)
     to(11, 4);
     h1_midi(0xB0, 22, 0);
     memcpy(blob, h1_state(&size), size);
-    CHECK(size == 3344u, "a version 9 state is 3344 bytes");
+    CHECK(size == sizeof(H1State) && H1_VERSION_9_SIZE == 3344u, "this version's size, and version 9's");
     ((H1State *)(void *)blob)->ninst = 12;
     h1_init(44100);
     CHECK(h1_state_load(blob, size) == 0, "it loads");

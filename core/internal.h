@@ -8,7 +8,7 @@
 #define NVOICE 8
 #define NSTEP 64                 /* the step sequencer's pattern, at most */
 #define NSNOTE 8                 /* notes a step holds, at most */
-#define NINST 16
+#define NINST 18
 #define NALGO 9                  /* algorithms an instrument may have: eight each, and LAVA a ninth (HOOVER) */
 #define NLAYER 16                /* recorded layers, each with its own settings */
 #define NLEV 2048                /* the loop's events, a note-on and a note-off a note, across every layer */
@@ -75,8 +75,9 @@ typedef struct InstParams {
 #define IP_CUT 0
 
 #define H1_MAGIC 0x31483148u     /* "H1H1" */
-#define H1_VERSION 9u
-/* Version 9 has room for NSLOT instruments of NALGO algorithms, and says in ninst how many it was saved
+#define H1_VERSION 10u
+/* Version 10 (OM-1 0.02) is version 9 with eighteen slots, for ORIG and ACID.
+ * Version 9 has room for NSLOT instruments of NALGO algorithms, and says in ninst how many it was saved
  * with: the slots from there on are taken as new when it is loaded, so instruments can be added without a
  * new version. Versions 4, 5, 6 and 8 are of fourteen instruments of eight algorithms (H1Old, below: only
  * its offsets are used), their parts packed in bits (PART_V8); 7 was never released. Version 8 is H1Old
@@ -84,7 +85,7 @@ typedef struct InstParams {
  * with version 8. Versions 4 and 5 are the same up to steps: there a step held four notes, not eight
  * (steps[NSTEP][4], then in version 5 step_part[NSTEP][4]), and there was no knob table: an instrument's
  * algorithms shared InstParams.knob0. h1_state_load reads all of them. */
-#define NSLOT 16                 /* instruments the saved state has room for */
+#define NSLOT 18                 /* instruments the saved state has room for */
 #define H1_OLD_NINST 14u
 #define H1_OLD_NALGO 8u
 #define H1_OLD_SNOTE 4u
@@ -92,6 +93,7 @@ typedef struct InstParams {
 #define H1_VERSION_5_SIZE ((offsetof(H1Old, steps) + NSTEP * H1_OLD_SNOTE * 2u + 3u) & ~3u)
 #define H1_VERSION_6_SIZE ((offsetof(H1Old, step_vel) + 3u) & ~3u)
 #define H1_VERSION_8_SIZE sizeof(H1Old)
+#define H1_VERSION_9_SIZE sizeof(H1V9)
 
 /* A recorded layer: what was played in one take on one part (an instrument and its algorithm), and that
  * part's settings as they stood when the take ended: its four knobs, ENV and LFO. While the take is
@@ -136,6 +138,29 @@ typedef struct H1Old {           /* what versions 4 to 8 saved: only its offsets
     uint8_t step_lay[NSTEP][NSNOTE];
     Layer layer[NLAYER];
 } H1Old;
+
+/* what version 9 saved (h1 0.3 and 0.4, OM-1 0.01): the same with sixteen slots. Only its offsets are used. */
+#define H1_V9_NSLOT 16
+typedef struct H1V9 {
+    uint32_t magic;
+    uint8_t version;
+    uint8_t inst;
+    int8_t octave;
+    uint8_t hud;
+    uint8_t keys[4];
+    uint8_t glo[4];
+    uint8_t seq[8];
+    InstParams ip[H1_V9_NSLOT];
+    uint8_t ink[H1_V9_NSLOT][3];
+    uint8_t ninst;
+    uint8_t rsv[4];
+    uint8_t steps[NSTEP][NSNOTE];
+    uint8_t step_part[NSTEP][NSNOTE];
+    uint8_t knob[H1_V9_NSLOT][NALGO][4];
+    uint8_t step_vel[NSTEP][NSNOTE];
+    uint8_t step_lay[NSTEP][NSNOTE];
+    Layer layer[NLAYER];
+} H1V9;
 
 typedef struct H1State {
     uint32_t magic;
@@ -243,7 +268,7 @@ typedef struct InstDef {
 } InstDef;
 
 extern const InstDef inst_pip, inst_bonk, inst_urchin, inst_twang, inst_lava, inst_knot, inst_ink, inst_tide, inst_haunt,
-                     inst_bard, inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_plunk;
+                     inst_bard, inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_plunk, inst_orig, inst_acid;
 extern const InstDef *const insts[NINST];
 /* how many algorithms an instrument has: eight, or nine where it names a ninth */
 #define NALGOS(i) (insts[i]->algo[NALGO - 1] ? NALGO : NALGO - 1)
@@ -265,7 +290,7 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.01"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.02"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INTRO_CUE_MS 300u        /* the notes begin a moment in, once the output is up */
 extern uint8_t opt[NOPT];

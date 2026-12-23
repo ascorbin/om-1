@@ -84,6 +84,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1song
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/v040.c -o build/h1v040 -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1v040
+# OM-1 0.02: ORIG and ACID, a version 9 state read
+"${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/om2.c -o build/om2 -lm
+ASAN_OPTIONS=detect_leaks=0 build/om2
 # 0.4.0: SONG, parts made of the layers
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/songmode.c -o build/h1songmode -lm

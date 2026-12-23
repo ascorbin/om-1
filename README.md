@@ -1,22 +1,41 @@
-# OM-1 v0.01
+# OM-1 v0.02
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
-Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal.
+Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**Stand: im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+**v0.02 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
 
-## Neu gegenüber h1
+## Neu in v0.02
 
-- **Velocity von den Tasten.** Wie fest eine Taste angeschlagen wird, bestimmt Lautstärke und Helligkeit. Der Wert
-  geht auch über USB-MIDI hinaus und wird von Loop und Step-Sequencer aufgenommen. F3 bis C5 werden beim
-  Herunterdrücken gemessen, die sieben Tasten darüber beim Kontakt (wie in CTL-1).
-- **PLAY-Seite, KNOB 3 (KEY VEL):** SOFT (leichter Anschlag reicht), TOUCH (Standard), HARD (man muss fester
-  spielen), oder ein fester Wert von 127 bis 32. 127 spielt wie h1. Zur PLAY-Seite: SEQ drücken, dann SELECT drei
-  Schritte weiter.
-- **Intro:** vier Sekunden "OM-1 v0.01" mit einer kleinen Tonfolge. Die Tasten spielen schon währenddessen.
+- **ORIG** (grau, Instrument 17): sechs Sinus-Operatoren wie im FM-1 ab Werk. ALGORITHM wählt den Klang:
+
+  | Klang | Herkunft |
+  |---|---|
+  | E.PIANO 1 | FM-1-Werksbank, Platz 1 "PIANO 1" |
+  | BASS 1 | FM-1-Werksbank, Platz 56 "SYN BASS6" |
+  | BRASS 1 | FM-1-Werksbank, Platz 65 "BRASS 1" |
+  | TUB BELLS | FM-1-Werksbank, Platz 121 "TUB BELLS" |
+  | MARIMBA | für OM-1 programmiert (nicht in der Werksbank) |
+  | HARMONICA | für OM-1 programmiert (nicht in der Werksbank) |
+  | CLAV 1 | für OM-1 programmiert (nicht in der Werksbank) |
+  | HARP 1 | FM-1-Werksbank, Platz 105 "TIBET" |
+
+  Knöpfe: BRIGHT (Mitte = Original), LENGTH (Mitte = Original), VIBE, CHORUS.
+- **ACID** (gelbgrün, Instrument 18): eine Basslinie im Stil der silbernen Kiste, mit CLASSIC, SQUARE, GLIDE, SCREAM,
+  RUBBER, TWIN, DEEP, BUBBLE. Knöpfe: CUTOFF, RESO, ENVMOD, DECAY. Harter Anschlag (über 90) ist der Akzent; eine Note
+  über einer gehaltenen gleitet. Die Zitrone tropft, und jede Note bricht das Bild per Datamosh.
+- Am Computer heißt das Gerät jetzt "OM-1".
+
+Einstellungen und Loops aus v0.01 und h1 0.4.0 werden übernommen. Zurück auf v0.01 oder h1: Loops bleiben, die
+Einstellungen beginnen dort neu.
+
+## Neu in v0.01
+
+- **Velocity von den Tasten**, auch über USB-MIDI und in Loop und Step-Sequencer.
+- **PLAY-Seite, KNOB 3 (KEY VEL):** SOFT, TOUCH (Standard), HARD oder ein fester Wert von 127 bis 32. Zur PLAY-Seite:
+  SEQ drücken, dann SELECT drei Schritte weiter.
+- **Intro:** vier Sekunden mit einer kleinen Tonfolge.
 - Eigene Kennung `FM-1_1513` (ob sie frei ist, vor einer Veröffentlichung auf thefirmwarehub.com prüfen).
-
-Einstellungen und Loops von h1 0.4.0 werden übernommen. Aftertouch aus CTL-1 ist noch nicht dabei.
 
 ## Bauen
 
@@ -31,12 +50,14 @@ Selbst bauen: die Schritte stehen in `ci.yml`, danach `./build.sh`. Tests ohne T
 Installieren: `pip3 install mido python-rtmidi`, dann `python3 base/tools/fm1_install.py om1.fwsc`.
 
 Wo etwas steht: Tasten `app/app.c` (touch_apply, touch_events, input), KEY VEL `core/h1.c` und `core/ui.c`,
-Intro-Bild `core/ui.c` (draw_intro), Tonfolge `core/synth.c` (CUES, letzter Eintrag).
+Intro-Bild `core/ui.c` (draw_intro), Tonfolge `core/synth.c` (CUES, letzter Eintrag), ORIG `core/inst_orig.c` (Klänge:
+`tools/orig_voices.py`), ACID `core/inst_acid.c`.
 
 ## Lizenzen
 
 h1 und die Änderungen: MIT. fm1-base mit der Anschlagserkennung (`base/lib/touch.c`) und felucca-bsp: MPL-2.0,
-unverändert.
+unverändert. ORIG: die Werksklänge stammen aus M-VAVEs [fm1_open](https://github.com/m-vave/fm1_open) (Apache-2.0),
+Hüllkurven und Algorithmen folgen Googles msfa und Dexed (Apache-2.0). Lizenztext: `LICENSES/Apache-2.0.txt`.
 
 ---
 

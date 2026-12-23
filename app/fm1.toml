@@ -2,7 +2,7 @@
 name = "om1"                   # names the build's files: app/build/om1.fwsc, om1-X.Y.fwsc
 id_prefix = "FM-1_1513"        # OM-1's own package identity: dev builds FM-1_151300, releases FM-1_1513XXYYZZ
 usb_manufacturer = "OM-1"
-usb_product = "OM-1 FM-1"
+usb_product = "OM-1"
 # the core is the DSP and the drawing: separate units at -O2
 o2 = ["../core/*.c"]
 o2_cflags = ["-DH1_DEVICE=1"]
@@ -46,7 +46,7 @@ usb_serial = true
 lcd_panel = true
 # firmware.json, for firmware hubs (base/docs/FIRMWARE-JSON.md): the build writes it from these
 title = "OM-1"
-tagline = "h1's sixteen animated instruments, played with touch velocity"
+tagline = "Eighteen animated instruments, played with touch velocity"
 # no repository of its own yet: this is h1's, which OM-1 is made from. Change it before OM-1 is published.
 repo = "https://github.com/jakehandy/h1"
 licence = "MIT"

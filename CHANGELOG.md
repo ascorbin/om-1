@@ -1,5 +1,11 @@
 # Changelog
 
+## OM-1 0.02
+
+Two instruments: ORIG (the FM-1's own six-operator voices: five from its factory bank, three made for OM-1) and ACID
+(a resonant bass line with accent and slide; a slice of lemon that drips and datamoshes). USB name "OM-1". The saved
+state is version 10 (room for eighteen instruments); versions 4 to 9 are read. Not yet tried on an FM-1.
+
 ## OM-1 0.01
 
 Made from h1 0.4.0. Velocity from the keys (fm1-base's lib/touch, CTL-1's settings): KEY VEL on the PLAY page has
