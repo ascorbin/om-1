@@ -1,5 +1,14 @@
 # Changelog
 
+## OM-1 0.05
+
+The start-up picture is ACID's BUBBLE, in picture and sound, with the name small on it. ORIG's ninth voice is VOICE 4.
+ACID's picture no longer breaks up on a note; its four knobs scale the lemon and what is round it and set how fast each turns. REC in a
+loop acts as it goes down (a press of 0.7 s was a hold, and neither armed nor stopped a take); one that ends a take never
+clears it, and one within half a second of a take that closed by itself does nothing. The metronome is silent while the sequencer is
+stopped and nothing is armed, CLICK ON too; CLICK REC knocks while WRITE is on over a running pattern; no knock after a
+take's last bar. While WRITE is on SELECT moves the step cursor on every page; a take over a stopped loop starts on the bar the click was counting. Not yet tried on an FM-1.
+
 ## OM-1 0.04
 
 PLUNK is back, as the last instrument. ORIG's ninth voice is VOICE 7 instead of VOICE 5, with another picture, and ORIG plays

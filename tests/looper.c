@@ -99,7 +99,7 @@ static int layered(int lb, int takes, int n)
     take(t0, len, n, 0);
     until(t0 + len + 40);                        /* round once: the first take plays */
     for (k = 1; k < takes; k++) {
-        double start = t0 + len * k;
+        double start = t0 + len * (k + 1);       /* (a pass later: REC just as a take closes by itself is for that take) */
         h1_encoder(H1_ENC_PRESET, 1);            /* another instrument: another layer */
         until(start - 120);
         tap(H1_BTN_REC);                         /* onto the playing loop */
@@ -108,7 +108,7 @@ static int layered(int lb, int takes, int n)
         tap(H1_BTN_REC);                         /* the take ends as the loop comes round */
         until(start + len + 40);
     }
-    until(t0 + len * takes + 20);
+    until(t0 + len * (takes > 1 ? takes + 1 : 1) + 20);
     return count_pass(len);
 }
 

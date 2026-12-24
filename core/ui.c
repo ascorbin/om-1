@@ -5,7 +5,7 @@
  *   PRESETS    the instrument               ALGORITHM   its algorithm (8 each)
  *              (and after the last one SONGS, OM-1's: songs.c has what everything does there)
  *   KNOB 1-4   home: the instrument's four live modulations. A page: its four columns.
- *   SELECT     home: tempo (the step cursor while writing steps). A page: the next or previous page.
+ *   SELECT     home: tempo. A page: the next or previous page. While steps are written: the step cursor, everywhere.
  *   FX SEL ENV LFO GLO ARP SEQ   open that page; again, or HOME, goes back
  *   SEQ held   swaps the sequencer between LOOP and STEP
  *   GLO held   the metronome: while recording, always, or off
@@ -153,6 +153,7 @@ static uint32_t enc_ms[H1_NENC];
 static uint8_t key_note[H1_NKEYS];
 static uint8_t key_down[H1_NKEYS];
 static uint32_t btn_held;
+static uint8_t intro_up;                            /* 0 no, 1 asked for, 2 up */
 static uint32_t btn_ms[H1_NBTN];
 static uint8_t btn_fired[H1_NBTN];
 
@@ -263,6 +264,55 @@ static int accel(int enc, int d)
 
 /* where the knobs stand: on a page, SONGS' own, or the instrument's (PG_HOME) */
 static int knob_page(void) { return page == PG_HOME && songs_on ? PG_SONGS : page; }
+
+/* REC in a loop acts as it goes down: a take is armed at once, and one that is going stops at once, however long the
+ * finger stays. (It used to wait for the way up, and a press of 0.7 s was then a hold, which clears: a firm press
+ * neither armed nor stopped.) Only a loop that plays waits for the way up, since holding REC there clears. */
+enum { REC_UP, REC_ARMED, REC_STOPPED };         /* what the press under way has done already */
+static int rec_did, rec_state_was;
+static uint32_t rec_closed_ms, rec_hand_ms;      /* when a take last closed by itself, its bars full; when REC ended one */
+
+static APART void rec_down(void)
+{
+    SeqInfo q;
+    rec_did = REC_UP;
+    if (st.seq[0] == SEQ_STEP)
+        return;
+    eng_seq_info(&q);
+    switch (q.loop_state) {
+    case LOOP_EMPTY: case LOOP_IDLE: rec_did = REC_ARMED; break;
+    case LOOP_ARMED: rec_did = REC_STOPPED; break;
+    case LOOP_REC: case LOOP_DUB:
+        rec_did = REC_STOPPED;
+        btn_fired[H1_BTN_REC] = 3;               /* (and held on, it does not clear what was just played) */
+        break;
+    default:                                     /* playing: meant for the take that closed a moment before, it is done */
+        if (rec_closed_ms && now - rec_closed_ms < 500u) {
+            btn_fired[H1_BTN_REC] = 3;
+            toast("TAKE CLOSED", 0, 0, 0, -1);
+            rec_closed_ms = 0;
+        }
+        return;
+    }
+    rec_hand_ms = now;                           /* (this end of a take is the hand's) */
+    rec_closed_ms = 0;
+    eng_post(EV_REC, 0);
+}
+
+static void rec_undo(void)                       /* the press turns out to be a hold, or half of SEQ and REC */
+{
+    if (rec_did == REC_ARMED && eng_seq_armed())
+        eng_post(EV_REC, 0);
+    rec_did = REC_UP;
+}
+
+static void rec_watch(void)                      /* every frame */
+{
+    int s = seq.mode == SEQ_LOOP ? seq.loop_state : LOOP_EMPTY;
+    if ((rec_state_was == LOOP_REC || rec_state_was == LOOP_DUB) && s == LOOP_PLAY && now - rec_hand_ms > 200u)
+        rec_closed_ms = now ? now : 1u;
+    rec_state_was = s;
+}
 
 static APART void set_songs(void)
 {
@@ -731,7 +781,7 @@ SMALL void h1_button(int btn, int down)
         /* a button with a hold does its tap on the way up, and only if the hold never fired */
         if (btn_fired[btn])
             return;
-        if (btn == H1_BTN_REC)
+        if (btn == H1_BTN_REC && rec_did == REC_UP)
             eng_post(EV_REC, 0);
         if (btn == H1_BTN_GLO)
             open_page(PG_GLO);
@@ -799,10 +849,14 @@ SMALL void h1_button(int btn, int down)
                 toast(st.seq[6] ? "LAYERS ON" : "LAYERS OFF", 0, 0, 0, -1);
                 mark_dirty();
             }
+            if (btn == H1_BTN_SEQ)
+                rec_undo();
             btn_fired[btn] = btn_fired[other] = 3;
             return;
         }
     }
+    if (btn == H1_BTN_REC)
+        rec_down();
     switch (btn) {
     case H1_BTN_FX: open_page(PG_FX); break;
     case H1_BTN_SEL: open_page(PG_KEYS); break;
@@ -874,6 +928,7 @@ static APART void holds(void)
      * three seconds, the lot (as SAVE resets a step further the longer it is held). */
     if ((btn_held & (1u << H1_BTN_REC)) && !btn_fired[H1_BTN_REC] && now - btn_ms[H1_BTN_REC] > 700u) {
         btn_fired[H1_BTN_REC] = 1;
+        rec_undo();
         if (songs_on) {                          /* the whole song, asked first */
             clear_all_ms = now;
             clear_all = 1;
@@ -1053,7 +1108,15 @@ static APART void set_param(int i, int v)
     mark_dirty();
 }
 
-static int step_cursor_live(void) { return page == PG_HOME && seq.mode == SEQ_STEP && seq.write; }
+/* WRITE on: SELECT walks through the steps, on every page and in SONGS, the pattern running or not (pages: their buttons) */
+static int step_cursor_live(void) { return seq.mode == SEQ_STEP && seq.write; }
+static APART void step_walk(int d)
+{
+    int n = imax(1, seq.nsteps);
+    eng_post(EV_STEP_MOVE, d + 128);
+    seq.cursor = ((seq.cursor + d) % n + n) % n;     /* (until the engine says so itself) */
+    toast("STEP ", seq.cursor + 1, 1, 0, -1);
+}
 
 SMALL void h1_encoder(int enc, int d)
 {
@@ -1081,7 +1144,7 @@ SMALL void h1_encoder(int enc, int d)
             btn_fired[H1_BTN_EDIT] = 1;
             set_inst_vol(INST_VOL(st.inst) + accel(enc, d));
         } else if (step_cursor_live())
-            eng_post(EV_STEP_MOVE, iclamp(d, -100, 100) + 128);
+            step_walk(iclamp(d, -100, 100));
         else if (page == PG_HOME)
             set_tempo(st.glo[0] + accel(enc, d));
         else
@@ -1188,10 +1251,8 @@ SMALL void h1_control_set(int enc, int v)
                 set_inst_vol(v);
         } else if (step_cursor_live()) {
             int dlt = iclamp(v, 1, seq.nsteps) - 1 - seq.cursor;
-            if (dlt) {
-                eng_post(EV_STEP_MOVE, dlt + 128);
-                seq.cursor += dlt;               /* (until the engine says so itself) */
-            }
+            if (dlt)
+                step_walk(dlt);
         } else if (page == PG_HOME) {
             if (iclamp(v, 40, 240) != st.glo[0])
                 set_tempo(v);
@@ -1211,7 +1272,7 @@ SMALL void h1_control_set(int enc, int v)
 /* ---- palette ---------------------------------------------------------------------------- */
 static APART void build_palette(void)
 {
-    const uint8_t *ink = songs_on ? SONG_INK : st.ink[st.inst];
+    const uint8_t *ink = intro_up ? insts[INST_ACID]->ink : songs_on ? SONG_INK : st.ink[st.inst];
     f32 bright = (f32)st.glo[3] * 0.01f;
     int i;
     if (pal_key[0] == ink[0] && pal_key[1] == ink[1] && pal_key[2] == ink[2] && pal_key[3] == st.glo[3] && pal_key[4])
@@ -1419,7 +1480,7 @@ static void draw_seq_mark(void)
     w = clampf((f32)ifloor(pitch - 1.0f), 1.0f, 3.0f);
     for (i = 0; i < n; i++) {
         int acc = seq_accent((i % pb) * seq_grid_ticks()), full = st.steps[i][0] != 0;
-        int at = seq.playing && i == seq.at, cur = seq.write && !seq.playing && i == seq.cursor;
+        int at = seq.playing && i == seq.at, cur = seq.write && i == seq.cursor;
         f32 h = full ? 7.0f : (acc == 2 ? 4.0f : (acc ? 3.0f : 2.0f)), a = full ? 0.85f : (acc ? 0.5f : 0.3f);
         x = 4.0f + (f32)i * pitch + gap * (f32)(i / pb) + (pitch - w) * 0.5f;
         x = (f32)ifloor(x + 0.5f);
@@ -1525,40 +1586,45 @@ static void draw_page(void)
 }
 
 /* ---- OM-1's start-up picture ------------------------------------------------------------------
- * The name, and a ring that goes out from it with each of the cue's notes (synth.c CUES, CUE_INTRO: the times
- * here are where its segments begin). The instrument waits behind it and comes up when it is over; the keys
- * already play. */
-static uint8_t intro;                            /* 0 no, 1 asked for, 2 up, 3 up and its notes begun */
+ * ACID's BUBBLE, picture and sound: the lemon with its balls and bubbles, the name small on it, and a few notes that
+ * knock it as notes do. The instrument waits behind it and comes up when it is over; the keys already play. */
 static uint32_t intro_at;
-static const uint16_t INTRO_NOTE[] = {0, 300, 500, 700, 900, 1400};
-void h1_intro(void) { intro = 1; }
-int h1_intro_on(void) { return intro != 0; }
+static int intro_n;                              /* notes begun, and ended: two bits of progress in one count */
+static const struct { uint16_t at, len; uint8_t note; } INTRO_NOTE[] = {
+    {0, 200, 50}, {300, 150, 57}, {500, 150, 62}, {700, 150, 69}, {900, 350, 66}, {1400, 1100, 74}};
+#define NINTRO ((int)(sizeof INTRO_NOTE / sizeof INTRO_NOTE[0]))
+void h1_intro(void) { intro_up = 1; }
+int h1_intro_on(void) { return intro_up != 0; }
 
 static APART void draw_intro(uint32_t ms)
 {
-    f32 t = (f32)ms * 0.001f, a = smooth01(t / 0.25f) * (1.0f - smooth01((t - 3.6f) / 0.4f)), w, x, hit = 0.0f;
-    uint32_t i;
-    g_mode(G_MAX);
+    f32 t = (f32)ms * 0.001f, a = smooth01(t / 0.25f) * (1.0f - smooth01((t - 3.6f) / 0.4f)), w, x;
+    Vis v = vis;
+    int i;
+    v.fresh = intro_up == 1;
+    v.algo = v.algo_prev = PART_ALGO(INTRO_PART);
+    v.algo_t = 1.0f;
+    v.t = t;
+    v.notes = (uint32_t)((intro_n + 1) / 2);
+    v.last_pitch = (f32)INTRO_NOTE[iclamp((intro_n - 1) / 2, 0, NINTRO - 1)].note;
+    for (i = 0; i < 4; i++)
+        v.k[i] = (f32)insts[INST_ACID]->def.knob0[i] * 0.01f;
     g_dim(a);
-    for (i = 0; i < sizeof INTRO_NOTE / sizeof INTRO_NOTE[0]; i++) {
-        f32 age = t - (f32)(INTRO_CUE_MS + INTRO_NOTE[i]) * 0.001f, k;
-        if (age < 0.0f)
-            continue;
-        k = 1.0f - age / 1.7f;
-        if (k > 0.0f)
-            g_ring(120.0f, 108.0f, 14.0f + 105.0f * ease_out(age / 1.7f), 1.0f + 5.0f * k, 0.75f * k);
-        hit = maxf(hit, 1.0f - age / 0.25f);
-    }
-    g_mode(G_PAINT);                             /* black round the letters keeps them clear of the rings */
-    g_text(120.0f, 78.0f, OM1_NAME, 60.0f, 20.0f, 0.0f, 1);
-    g_rect(76.0f, 158.0f, 88.0f, 30.0f, 0.0f);
+    insts[INST_ACID]->draw(&v);
+    g_origin(0.0f, 0.0f);
+    g_dim(a);
+    g_mode(G_PAINT);                             /* black round the letters keeps them clear of the lemon */
+    g_text(120.0f, 93.0f, OM1_NAME, 23.0f, 13.0f, 0.0f, 1);
     g_mode(G_MAX);
-    g_text(120.0f, 78.0f, OM1_NAME, 60.0f, 8.0f + 3.0f * hit, 1.0f, 1);
-    w = 14.0f + g_text_w(OM1_VERSION, 18.0f);    /* "v0.01": a small v, then the number */
+    g_text(120.0f, 93.0f, OM1_NAME, 23.0f, 3.6f, 1.0f, 1);
+    w = 9.0f + g_text_w(OM1_VERSION, 11.0f);     /* "v0.05": a small v, then the number */
     x = 120.0f - w * 0.5f;
-    g_line(x, 170.0f, x + 4.5f, 182.0f, 2.2f, 0.8f);
-    g_line(x + 4.5f, 182.0f, x + 9.0f, 170.0f, 2.2f, 0.8f);
-    g_text(x + 14.0f, 164.0f, OM1_VERSION, 18.0f, 2.2f, 0.8f, 0);
+    g_mode(G_PAINT);
+    g_rect(x - 5.0f, 200.0f, w + 10.0f, 21.0f, 0.0f);
+    g_mode(G_MAX);
+    g_line(x, 208.5f, x + 2.8f, 216.0f, 1.6f, 0.8f);
+    g_line(x + 2.8f, 216.0f, x + 5.6f, 208.5f, 1.6f, 0.8f);
+    g_text(x + 9.0f, 205.0f, OM1_VERSION, 11.0f, 1.6f, 0.8f, 0);
     g_dim(1.0f);
 }
 
@@ -1566,24 +1632,31 @@ static APART void draw_intro(uint32_t ms)
 static int intro_frame(void)
 {
     uint32_t ms;
-    if (!intro)
+    if (!intro_up)
         return 0;
-    if (intro == 1) {
-        intro = 2;
+    if (intro_up == 1) {
         intro_at = now;
+        intro_n = 0;
     }
     ms = now - intro_at;
-    if (intro == 2 && ms >= INTRO_CUE_MS) {
-        intro = 3;
-        eng_cue(CUE_INTRO);
+    while (intro_n < 2 * NINTRO) {               /* (each note's start, then its end; none overlap) */
+        const int k = intro_n / 2, on = !(intro_n & 1);
+        if (ms < INTRO_CUE_MS + INTRO_NOTE[k].at + (on ? 0u : INTRO_NOTE[k].len))
+            break;
+        eng_post(EV_INTRO, INTRO_NOTE[k].note + (on ? 128 : 0));
+        intro_n++;
     }
     if (ms >= INTRO_MS) {
-        intro = 0;
+        intro_up = 0;
+        eng_post(EV_INTRO, 0);
+        vis.fresh = 1;                           /* (ACID's own picture starts anew, if it is the one in hand) */
+        build_palette();
         return 0;
     }
     name_t = 0.0f;                               /* (the instrument comes up as new afterwards) */
     vis.enter = 0.0f;
     draw_intro(ms);
+    intro_up = 2;
     return 1;
 }
 
@@ -1602,6 +1675,7 @@ void ui_frame(uint32_t now_ms)
 
     eng_snapshot(&vis);
     eng_seq_info(&seq);
+    rec_watch();
     if (seq.write != seq_write_was) {
         seq_write_was = seq.write;
         toast(seq.write ? "WRITE" : "WRITE OFF", 0, 0, 0, -1);

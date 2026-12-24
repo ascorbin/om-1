@@ -1,9 +1,24 @@
-# OM-1 v0.04
+# OM-1 v0.05
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**v0.04 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+**v0.05 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.05
+
+- **Startbild:** die Zitrone von ACID BUBBLE mit kleinem "OM-1" darauf, die Tonfolge spielt ACID BUBBLE.
+- **ORIG: VOICE 4** (FM-1-Werksbank, Platz 80) statt VOICE 7.
+- **ACID ohne Glitch.** Die vier Knöpfe formen jetzt auch das Bild: CUTOFF die Größe der Zitrone, RESO die Größe von
+  Würfeln, Sternen, Strahlen, Kugeln und Tropfen und die Dicke der Scheiben, ENVMOD wie schnell sich die Zitrone dreht,
+  DECAY wie schnell alles andere kreist (links herum gegen die Zitrone).
+- **REC reagiert beim Drücken**, nicht erst beim Loslassen. Ein fester Druck ab 0,7 Sekunden galt bisher als "halten":
+  die Aufnahme startete oder stoppte dann nicht. Eine laufende Aufnahme endet jetzt sofort und wird durch langes Drücken
+  nicht mehr gelöscht. REC kurz nach dem selbsttätigen Ende einer Aufnahme startet keine neue mehr.
+- **SELECT bei aktivem REC im STEP-Modus:** geht immer durch die Steps, auf jeder Seite, in SONGS und auch bei laufendem
+  Pattern (dann schreiben die Tasten weiter auf den gerade klingenden Step). Seiten wechselt man solange mit ihren Tasten.
+- **Metronom:** läuft nur, wenn der Sequencer läuft oder eine Aufnahme scharf ist, auch bei CLICK ON. CLICK REC klickt jetzt
+  auch beim Schreiben in ein laufendes Step-Pattern, bleibt beim ersten Ton gleichmäßig und klickt am Ende nicht nach.
 
 ## Neu in v0.04
 
@@ -31,7 +46,7 @@ Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Cha
 
   Aufnehmen: in SONGS den Platz wählen, dann zu einem Instrument drehen und wie gewohnt aufnehmen. Beim Wechseln hält
   die Musik kurz an, weil der Speicher nur in Stille beschrieben wird.
-- **ORIG:** ein neunter Klang (seit v0.04: VOICE 7).
+- **ORIG:** ein neunter Klang (jetzt VOICE 4).
 - **Neue Animationen** in 3D: neun für ORIG (jeder Klang baut den FM-1 anders um), acht für ACID (Zitrone mit
   Eiswürfeln, Sternen, Strahlen, Kugeln ...). Bei jeder Note bricht das Bild per Datamosh.
 - **BARD ist entfernt** (PLUNK war es nur in v0.03). Aufnahmen mit BARD spielen weiter, jetzt mit TWANG.
@@ -303,7 +318,7 @@ to a DAW. Hold both again to go back. It's never kept, so the FM-1 always starts
 | MASTER | Volume of everything. A ring in the middle of the screen shows it while it turns, marked GLOBAL |
 | hold EDIT, turn MASTER or SELECT | Volume of the instrument in hand. The same ring, marked INSTRUMENT. MASTER sets it to where the knob stands, SELECT moves it a step a click. Holding EDIT alone shows where it stands |
 | hold SEQ | Swap LOOP and STEP |
-| hold GLO | Metronome: CLICK REC, CLICK ON, CLICK OFF |
+| hold GLO | Metronome: CLICK REC (while recording), CLICK ON (whenever the sequencer runs), CLICK OFF |
 | SEQ + REC | LAYERS on and off (on by default): with it on, each take keeps its own instrument, algorithm and settings |
 | hold REC | Clear the loop or the pattern. With LAYERS on: clear what was recorded on the instrument in hand. Keep holding to three seconds and the screen asks `TAP REC: CLEAR ALL`: tap REC within three seconds to clear everything, or any other button to keep it |
 | hold PLAY | With LAYERS on: the layer view. The white keys are the layers: tap one to mute it, hold one to solo it, hold one and turn SELECT for its volume, hold one and press REC to clear it. A quick tap of PLAY still stops and starts |

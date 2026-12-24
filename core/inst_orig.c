@@ -273,7 +273,7 @@ static void orig_render(Voice *v, const Blk *b, f32 *out, int n)
         }
         has |= 1 << ob;
     }
-    if (d->voice == 8) {                         /* what VOICE 7 has below the notes is not heard, only loud */
+    if (d->voice == 8) {                         /* what the voice has below its notes is not heard, only loud */
         f32 low = d->low;
         for (i = 0; i < n; i++) {
             low += (out[i] - low) * 0.006f;
@@ -408,7 +408,7 @@ static APART void o_wave(f32 x, f32 z, f32 r0, f32 grow, f32 rise, f32 y, f32 w)
         }
 }
 
-enum { EPIANO, BASS1, BRASS1, TUBES, MARIMBA1, HARMONICA1, CLAV1, HARP1, VOICE7 };
+enum { EPIANO, BASS1, BRASS1, TUBES, MARIMBA1, HARMONICA1, CLAV1, HARP1, VOICE4 };
 
 static APART void o_clav(void)                   /* the case opened: its floor and the strings in it */
 {
@@ -546,7 +546,7 @@ static APART void o_harp(void)                   /* the arm, and a string to it 
     }
 }
 
-/* VOICE 7: breath. From every key that is held a sheaf of fine lines goes up like warm air: it sways, opens the
+/* VOICE 4: breath. From every key that is held a sheaf of fine lines goes up like warm air: it sways, opens the
  * higher it gets, and is lost at the top */
 static APART void o_breath(void)
 {
@@ -607,7 +607,7 @@ static SMALL void orig_draw(const Vis *vis)
             down[k > 12 ? k - 12 : k] = 1;
         }
     for (i = 0; i < 13; i++)
-        kd[i] = to_ease(kd[i], (f32)down[i], down[i] ? 42.0f : (v == TUBES || v == HARP1 || v == VOICE7 ? 5.5f : 26.0f), dt);
+        kd[i] = to_ease(kd[i], (f32)down[i], down[i] ? 42.0f : (v == TUBES || v == HARP1 || v == VOICE4 ? 5.5f : 26.0f), dt);
 
     s5 = SN(o_clk * 0.2f);
     s10 = SN(o_clk * 0.1f);
@@ -621,10 +621,10 @@ static SMALL void orig_draw(const Vis *vis)
     case HARMONICA1: sd_cam(T(0.40f * s5), T(0.42f), T(0.05f * s5), 400.0f, 120.0f, 112.0f); break;
     case CLAV1: sd_cam(T(-0.38f + 0.08f * s10), T(0.62f), 0.0f, 470.0f, 120.0f, 122.0f); break;
     case HARP1: sd_cam(T(0.34f + 0.10f * s10), T(0.44f), 0.0f, 480.0f, 120.0f, 150.0f); break;
-    case VOICE7: sd_cam(T(-0.24f + 0.12f * s10), T(0.50f), T(0.03f * s5), 480.0f, 120.0f, 158.0f); break;
+    case VOICE4: sd_cam(T(-0.24f + 0.12f * s10), T(0.50f), T(0.03f * s5), 480.0f, 120.0f, 158.0f); break;
     }
 #undef T
-    side = v == BRASS1 || v == HARP1 || v == TUBES || v == VOICE7 ? 0.17f : 0.0f;
+    side = v == BRASS1 || v == HARP1 || v == TUBES || v == VOICE4 ? 0.17f : 0.0f;
     tp = v == BRASS1 ? 0.08f : 0.0f;
     if (v == EPIANO)
         for (k = 0; k < 5; k++)
@@ -681,7 +681,7 @@ static SMALL void orig_draw(const Vis *vis)
         for (i = 0; i < 4; i++)
             o_knob(vis, i, -20.0f + (f32)i * 19.0f, -34.0f, 6.2f, 0.0f);
         break;
-    case VOICE7:
+    case VOICE4:
         o_screen(vis, -50.0f, -21.0f, 34.0f, 28.0f);
         for (i = 0; i < 4; i++)
             o_knob(vis, i, -14.0f + (f32)i * 20.0f, -22.0f, 6.6f, 0.0f);
@@ -693,7 +693,7 @@ static SMALL void orig_draw(const Vis *vis)
         o_keys(side);
     if (v == HARP1)
         o_harp();
-    if (v == VOICE7)
+    if (v == VOICE4)
         o_breath();
 }
 
@@ -701,7 +701,7 @@ const InstDef inst_orig = {
     "ORIG",
     {176, 180, 186},
     {"BRIGHT", "LENGTH", "VIBE", "CHORUS"},
-    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 7"},
+    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 4"},
     {{50, 50, 0, 25}, 0, {0, 50, 100, 72}, {0, 55, 0, 0}, {8, 3, 18, 50}, {0, 3, 1, 60}, {0, 0, 0}},
     0.1f,
     orig_block, orig_note, orig_render, orig_post, orig_draw,

@@ -95,6 +95,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1songmode
 "${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/songs.c -o build/songs -lm
 ASAN_OPTIONS=detect_leaks=0 build/songs
+# REC and the metronome (OM-1 0.05)
+"${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/click.c -o build/click -lm
+ASAN_OPTIONS=detect_leaks=0 build/click
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/gfx.c tests/lines.c -o build/h1lines -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1lines

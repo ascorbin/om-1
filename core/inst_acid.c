@@ -2,16 +2,14 @@
  * that opens it, and an accent: a key struck hard (past 100) opens the filter further and faster and rings more.
  * A note played while another is still held slides to its pitch.
  *
- *   K1 CUTOFF  where the filter stands
- *   K2 RESO    how much it sings
- *   K3 ENVMOD  how far a note opens it        how hard it knocks the lemon
- *   K4 DECAY   how long it takes to close     how long the picture stays broken
+ *   K1 CUTOFF  where the filter stands        how big the lemon is
+ *   K2 RESO    how much it sings              how big what goes round it is, and the drops, and how thick the slice
+ *   K3 ENVMOD  how far a note opens it        how fast the lemon turns
+ *   K4 DECAY   how long it takes to close     how fast the rest goes round, and the segments: slow is backwards
  *
- * The picture is a lemon that turns evenly round its upright axis; each algorithm cuts it another way and puts
- * something else round it (ice, stars, rays, balls), and what drips from it differs too. A note knocks it over a
- * little and breaks it as a video breaks when a key frame is lost: blocks of the last picture are kept and pushed
- * along by a motion that is no longer theirs, so they smear (the real thing: they are read back from the picture
- * the panel has, h1_panel). */
+ * The picture is a lemon that turns round its upright axis; each algorithm cuts it another way and puts something else
+ * round it (ice, stars, rays, balls), and what drips from it differs too. A note knocks it over a little. (The knobs as
+ * they are heard: an LFO on one moves the picture with it.) */
 #include "internal.h"
 #include "dsp.h"
 #include "solid.h"
@@ -124,14 +122,12 @@ static void acid_render(Voice *v, const Blk *b, f32 *out, int n)
 #define NSEG 10
 #define NDROP 18
 #define NRAY 20
-#define NMOSH 18
 /* what falls (or, in BUBBLE, rises). st 0 none, 1 hanging, 2 on its way, 3 landed */
 typedef struct Drop { f32 x, y, vx, vy, r, t, q; uint8_t st; } Drop;
 static Drop drop[NDROP];
-static struct { int16_t x, y; int8_t mx, my; uint8_t w, h; } mosh[NMOSH];
-static f32 yaw, px, pv, rl, rv, opn, ov, sq, sv, spin, a_clk, drip_t, mosh_t, tear_t;
+static f32 yaw, px, pv, rl, rv, opn, ov, sq, sv, spin, a_clk, drip_t, orbit, z_lem = 1.0f, z_etc = 1.0f;
 static f32 lit[NSEG], orb[6], ray[NRAY];
-static int mosh_n, a_algo;
+static int a_algo;
 static uint32_t seen_a;
 
 /* ---- the lemon ---- */
@@ -346,7 +342,9 @@ static APART void drip(uint32_t *rng, f32 x, f32 y, f32 vx, f32 vy, f32 r, int s
     for (i = 0; i < NDROP; i++)
         if (!drop[i].st) {
             Drop *d = &drop[i];
-            d->x = x; d->y = y; d->vx = vx; d->vy = vy; d->r = r; d->t = 0.0f;
+            d->x = x; d->y = y; d->vx = vx; d->vy = vy;
+            d->r = s == 2 && y == 220.0f ? r : r * z_etc;   /* (the halves of a cube that broke are of its size) */
+            d->t = 0.0f;
             d->q = rng_f(rng);
             d->st = (uint8_t)s;
             return;
@@ -506,90 +504,33 @@ static APART void draw_drops(int v, uint32_t *rng, f32 dt)
     }
 }
 
-/* ---- the broken picture ----
- * Blocks of the last picture kept, each pushed along by a motion that is no longer its own: read back from what
- * the panel has (h1_panel), so what a block showed smears on until the break is over. */
-static APART void mosh_go(uint32_t *rng, int n, f32 life)
-{
-    int i, bx = (int)(rng_f(rng) * 9.0f) - 4, by = (int)(rng_f(rng) * 7.0f) - 2;
-    mosh_n = imin(n, NMOSH);
-    mosh_t = life;
-    tear_t = 0.08f;
-    for (i = 0; i < mosh_n; i++) {
-        int w = imin(16 << (int)(rng_f(rng) * 2.3f), 48), h = 8 << (int)(rng_f(rng) * 2.2f);
-        mosh[i].w = (uint8_t)w;
-        mosh[i].h = (uint8_t)h;
-        mosh[i].x = (int16_t)((int)(rng_f(rng) * (f32)(240 - w)) & ~7);
-        mosh[i].y = (int16_t)(20 + ((int)(rng_f(rng) * (f32)(190 - h)) & ~7));
-        mosh[i].mx = (int8_t)(bx + (int)(rng_f(rng) * 5.0f) - 2);
-        mosh[i].my = (int8_t)(by + (int)(rng_f(rng) * 3.0f) - 1);
-    }
-}
-
-static void mosh_draw(uint32_t *rng, f32 dt)
-{
-    const uint8_t *was = h1_panel();
-    int i, x, y;
-    if (mosh_t > 0.0f) {
-        mosh_t -= dt;
-        for (i = 0; i < mosh_n; i++) {
-            int x0 = imax(mosh[i].x, mosh[i].mx), x1 = imin(mosh[i].x + mosh[i].w, 240 + imin(mosh[i].mx, 0));
-            G_POLL();
-            for (y = mosh[i].y; y < mosh[i].y + mosh[i].h; y++) {
-                int sy = y - mosh[i].my;
-                uint8_t *d = &g_fb[y * FB_W];
-                const uint8_t *s = &was[sy * FB_W - mosh[i].mx];
-                if (y > 239 || sy < 0 || sy > 239)
-                    continue;
-                for (x = x0; x < x1; x++)
-                    d[x] = s[x];
-            }
-        }
-    }
-    if (tear_t > 0.0f) {                         /* and three bands torn aside, for a moment */
-        tear_t -= dt;
-        for (i = 0; i < 3; i++) {
-            int y0 = 24 + (int)(rng_f(rng) * 180.0f), y1 = imin(y0 + 5 + (int)(rng_f(rng) * 14.0f), 239), d = (int)(rng_s(rng) * 30.0f);
-            for (y = y0; y < y1; y++) {
-                uint8_t *r = &g_fb[y * FB_W];
-                if (d >= 0) {
-                    for (x = 239; x >= d; x--) r[x] = r[x - d];
-                    for (; x >= 0; x--) r[x] = 0;
-                } else {
-                    for (x = 0; x < 240 + d; x++) r[x] = r[x - d];
-                    for (; x < 240; x++) r[x] = 0;
-                }
-            }
-        }
-    }
-}
-
 /* ---- the scene ---- */
 static APART void scene(int v)
 {
     struct { f32 z; uint8_t t, i; } it[8], w;
-    f32 ox[6], oy[6], oz[6], R = v == SCREAM ? 52.0f : v == CLASSIC ? 74.0f : v == TWIN ? 46.0f : 56.0f, gap = 34.0f + 70.0f * opn;
+    f32 ox[6], oy[6], oz[6], R = (v == SCREAM ? 52.0f : v == CLASSIC ? 74.0f : v == TWIN ? 46.0f : 56.0f) * z_lem;
+    f32 gap = (34.0f + 70.0f * opn) * z_lem, thick = 0.4f + 0.6f * z_etc * z_etc, apart = 44.0f * z_lem;
     int n = 0, m = v == SQUARE ? 5 : v == BUBBLE || v == GLIDE ? 6 : 0, i, k;
     sd_cam(yaw, 0.027f + px, rl, 520.0f, 120.0f, v == DEEP ? 98.0f : 104.0f);
     for (i = 0; i < m; i++) {
-        f32 a = (f32)i / (f32)m, r = (v == BUBBLE ? 82.0f : 84.0f) + 6.0f * orb[i];
+        f32 a = (f32)i / (f32)m + orbit, r = (v == BUBBLE ? 82.0f : 84.0f) + 45.0f * (z_lem - 1.0f) + 6.0f * orb[i];
         ox[i] = r * CS(a);
         oz[i] = r * SN(a);
-        oy[i] = (v == SQUARE ? 16.0f : v == BUBBLE ? 34.0f : 26.0f) * SN(a * 2.0f + a_clk * 0.2f + (f32)i * 0.16f) + 10.0f * orb[i];
+        oy[i] = (v == SQUARE ? 16.0f : v == BUBBLE ? 34.0f : 26.0f) * SN((f32)i / (f32)m * 2.0f + a_clk * 0.2f + (f32)i * 0.16f) + 10.0f * orb[i];
         it[n].z = sd_turn(ox[i], oy[i], oz[i]).z;
         it[n].t = 1;
         it[n++].i = (uint8_t)i;
     }
     for (i = 0; i < (v == DEEP ? 3 : v == TWIN ? 2 : 1); i++) {
-        it[n].z = v == TWIN ? sd_turn(i ? -44.0f : 44.0f, 0.0f, 0.0f).z : v == DEEP ? sd_turn(0.0f, 0.0f, (f32)(i - 1) * gap).z : 0.0f;
+        it[n].z = v == TWIN ? sd_turn(i ? -apart : apart, 0.0f, 0.0f).z : v == DEEP ? sd_turn(0.0f, 0.0f, (f32)(i - 1) * gap).z : 0.0f;
         it[n].t = 0;
         it[n++].i = (uint8_t)i;
     }
     if (v == SCREAM)
         for (i = 0; i < NRAY; i++) {
-            f32 a = spin + ((f32)i + 0.5f) * (1.0f / (f32)NRAY), r0 = R + 8.0f, r1 = r0 + (i & 1 ? 10.0f : 18.0f) + 34.0f * ray[i];
+            f32 a = spin + ((f32)i + 0.5f) * (1.0f / (f32)NRAY), r0 = R + 8.0f, r1 = r0 + ((i & 1 ? 10.0f : 18.0f) + 34.0f * ray[i]) * z_etc;
             P2 p = sd_pt(CS(a) * r0, SN(a) * r0, 0.0f), q = sd_pt(CS(a) * r1, SN(a) * r1, 0.0f);
-            g_beam(p.x, p.y, q.x, q.y, 4.6f, 1.2f, 1.0f, 0.55f, 0.0f);
+            g_beam(p.x, p.y, q.x, q.y, 1.6f + 3.0f * z_etc, 1.2f, 1.0f, 0.55f, 0.0f);
         }
     for (i = 1; i < n; i++)                      /* far to near */
         for (k = i; k && it[k].z < it[k - 1].z; k--) {
@@ -602,22 +543,22 @@ static APART void scene(int v)
         if (it[k].t) {
             f32 a = a_clk * 0.13f + (f32)i * 0.16f;
             sd_obj(ox[i], oy[i], oz[i], v == BUBBLE ? 0.0f : a, v == SQUARE ? a_clk * 0.1f + (f32)i * 0.27f : 0.0f);
-            if (v == SQUARE) ice(12.5f + 3.0f * orb[i]);
-            else if (v == BUBBLE) ball((f32)(6 + i * 5 % 7) + 4.0f * orb[i], a_clk * 0.25f + (f32)i * 0.16f, orb[i]);
-            else star((f32)(12 + i % 3 * 2) + 5.0f * orb[i], orb[i]);
+            if (v == SQUARE) ice((12.5f + 3.0f * orb[i]) * z_etc);
+            else if (v == BUBBLE) ball(((f32)(6 + i * 5 % 7) + 4.0f * orb[i]) * z_etc, a_clk * 0.25f + (f32)i * 0.16f, orb[i]);
+            else star(((f32)(12 + i % 3 * 2) + 5.0f * orb[i]) * z_etc, orb[i]);
             continue;
         }
         switch (v) {
-        case TWIN: sd_obj(i ? -44.0f : 44.0f, 0.0f, 0.0f, i ? 0.125f : -0.125f, 0.0f); lem_slice(R, 0.0f, 11.0f); break;
-        case DEEP: sd_obj(0.0f, 0.0f, 0.0f, 0.0f, 0.0f); lem_slice(i == 1 ? 62.0f : 47.0f, (f32)(i - 1) * gap, 12.0f); break;
+        case TWIN: sd_obj(i ? -apart : apart, 0.0f, 0.0f, i ? 0.125f : -0.125f, 0.0f); lem_slice(R, 0.0f, 11.0f * thick); break;
+        case DEEP: sd_obj(0.0f, 0.0f, 0.0f, 0.0f, 0.0f); lem_slice((i == 1 ? 62.0f : 47.0f) * z_lem, (f32)(i - 1) * gap, 12.0f * thick); break;
         case GLIDE: case RUBBER:
             sd_obj(0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
             sd.s[0] = sd.s[2] = 1.0f + 0.22f * sq;
             sd.s[1] = 1.0f - 0.26f * sq;
-            if (v == GLIDE) lem_half(48.0f, 58.0f, 26.0f);
-            else lem_half(60.0f, 70.0f, 30.0f);
+            if (v == GLIDE) lem_half(48.0f * z_lem, 58.0f * z_lem, 26.0f * z_lem);
+            else lem_half(60.0f * z_lem, 70.0f * z_lem, 30.0f * z_lem);
             break;
-        default: sd_obj(0.0f, 0.0f, 0.0f, 0.0f, 0.0f); lem_slice(R, 0.0f, v == CLASSIC ? 16.0f : 13.0f); break;
+        default: sd_obj(0.0f, 0.0f, 0.0f, 0.0f, 0.0f); lem_slice(R, 0.0f, (v == CLASSIC ? 16.0f : 13.0f) * thick); break;
         }
     }
     sd_home();
@@ -625,7 +566,7 @@ static APART void scene(int v)
 
 static SMALL void acid_draw(const Vis *vis)
 {
-    static const uint8_t UNDER[8] = {178, 158, 158, 156, 168, 148, 160, 158}, NBLOCK[8] = {14, 10, 10, 18, 8, 12, 10, 8};
+    static const uint8_t UNDER[8] = {178, 158, 158, 156, 168, 148, 160, 158};
     uint32_t *rng = vis->rng;
     f32 dt = vis->dt, fw, by, q;
     int v = vis->algo & 7, i, k;
@@ -636,17 +577,20 @@ static SMALL void acid_draw(const Vis *vis)
             for (i = 0; i < 6; i++) orb[i] = 0.0f;
             for (i = 0; i < NRAY; i++) ray[i] = 0.0f;
             yaw = 0.08f;
-            px = pv = rl = rv = opn = ov = sq = sv = spin = a_clk = mosh_t = tear_t = 0.0f;
+            px = pv = rl = rv = opn = ov = sq = sv = spin = a_clk = orbit = 0.0f;
             seen_a = vis->notes;
-        } else
-            mosh_go(rng, NMOSH, 0.25f);          /* (one lemon breaks into the next) */
+        }
         a_algo = v;
         drip_t = 0.8f;
     }
     fw = absf(CS(yaw));                          /* how much of the face looks here */
-    by = (f32)UNDER[v];
-    if (vis->notes != seen_a) {                  /* a note: a kick, a segment lit, something falls, the picture breaks */
-        f32 g = 0.45f + 0.75f * vis->k[2];
+    q = vis->k[0];                               /* (at 1 where the knobs come) */
+    z_lem = q < 0.32f ? 0.6f + 1.25f * q : 1.0f + 0.4f * (q - 0.32f);
+    q = vis->k[1];
+    z_etc = q < 0.68f ? 0.4f + 0.8824f * q : 1.0f + 1.9f * (q - 0.68f);
+    by = 104.0f + ((f32)UNDER[v] - 104.0f) * z_lem;
+    if (vis->notes != seen_a) {                  /* a note: a kick, a segment lit, something falls */
+        const f32 g = 0.9f;
         seen_a = vis->notes;
         pv += (rng_f(rng) > 0.5f ? 0.51f : -0.51f) * g;
         rv += (rng_f(rng) > 0.5f ? 0.41f : -0.41f) * g;
@@ -656,7 +600,6 @@ static SMALL void acid_draw(const Vis *vis)
         orb[seen_a % 6u] = 1.0f;
         for (i = 0; i < NRAY; i++)
             ray[i] = maxf(ray[i], g * (0.5f + 0.5f * rng_f(rng)));
-        mosh_go(rng, NBLOCK[v], (v == RUBBER || v == BUBBLE ? 0.06f : 0.10f) + 0.30f * vis->k[3] * vis->k[3] + 0.06f);
 #define RF rng_f(rng)
 #define RS (rng_f(rng) - 0.5f)
         switch (v) {
@@ -669,11 +612,11 @@ static SMALL void acid_draw(const Vis *vis)
         case SCREAM:
             for (k = 0; k < 7; k++) {
                 q = ((f32)k + RF) * (1.0f / 7.0f);
-                drip(rng, 120.0f + CS(q) * 56.0f * fw, 104.0f + SN(q) * 56.0f, CS(q) * 190.0f * (fw * 0.7f + 0.3f), SN(q) * 190.0f - 70.0f, 2.0f + 1.6f * RF, 2);
+                drip(rng, 120.0f + CS(q) * 56.0f * z_lem * fw, 104.0f + SN(q) * 56.0f * z_lem, CS(q) * 190.0f * (fw * 0.7f + 0.3f), SN(q) * 190.0f - 70.0f, 2.0f + 1.6f * RF, 2);
             }
             break;
         case RUBBER: drip(rng, 100.0f + 40.0f * RF, by, 50.0f * RS, 0.0f, 6.0f, 2); break;
-        case TWIN: drip(rng, 76.0f, by, 0.0f, 0.0f, 3.8f, 1); drip(rng, 164.0f, by, 0.0f, 0.0f, 3.8f, 1); break;
+        case TWIN: drip(rng, 120.0f - 44.0f * z_lem, by, 0.0f, 0.0f, 3.8f, 1); drip(rng, 120.0f + 44.0f * z_lem, by, 0.0f, 0.0f, 3.8f, 1); break;
         case DEEP: drip(rng, 120.0f + RS * 70.0f * (1.0f - fw * 0.5f), by, 0.0f, 10.0f, 4.6f, 1); break;
         case BUBBLE:
             for (k = 0; k < 3; k++)
@@ -696,10 +639,12 @@ static SMALL void acid_draw(const Vis *vis)
     for (i = 0; i < 6; i++) orb[i] *= q;
     q = exp2fx(-4.56f * dt);
     for (i = 0; i < NRAY; i++) ray[i] *= q;
-    a_clk += dt;
+    q = vis->k[3] - 0.4f;                        /* K4: what is round it, against the lemon */
+    a_clk += dt * (1.0f + 1.5f * q);
+    orbit = fractf(orbit + dt * 0.8f * q);
     if (a_clk > 1000.0f) a_clk -= 1000.0f;
-    yaw = fractf(yaw + dt * 0.2f);               /* an even turn: once round in five seconds */
-    spin = fractf(spin + dt * 0.032f);
+    yaw = fractf(yaw + dt * 0.2f * exp2fx((vis->k[2] - 0.55f) * 5.0f));   /* once round in five seconds as it comes; 1 to 30 */
+    spin = fractf(spin + dt * (0.032f + 0.4f * q));
     spring_z(&px, &pv, 0.0f, 7.4f, 0.40f, dt);
     spring_z(&rl, &rv, 0.0f, 7.4f, 0.40f, dt);
     spring_z(&opn, &ov, 0.0f, 7.7f, 0.45f, dt);
@@ -710,7 +655,6 @@ static SMALL void acid_draw(const Vis *vis)
     if (v != BUBBLE) draw_drops(v, rng, dt);
     scene(v);
     if (v == BUBBLE) draw_drops(v, rng, dt);
-    mosh_draw(rng, dt);
 }
 
 const InstDef inst_acid = {

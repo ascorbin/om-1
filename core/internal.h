@@ -296,8 +296,10 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.04"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.05"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
+#define INST_ACID 15             /* its place in insts[] */
+#define INTRO_PART PART(INST_ACID, 7)   /* BUBBLE */
 #define INTRO_CUE_MS 300u        /* the notes begin a moment in, once the output is up */
 extern uint8_t opt[NOPT];
 void opt_unpack(void);
@@ -332,10 +334,11 @@ enum { EV_NOTE_ON = 1, EV_NOTE_OFF, EV_PANIC, EV_INST, EV_UNLATCH, EV_REC, EV_PL
        EV_CUE,                   /* a: one of the cues below */
        EV_SUSTAIN,               /* MIDI's sustain pedal: a = 1 down, 0 up */
        EV_CLEAR_LAY,             /* a = 1..NLAYER: what that layer holds, and the layer */
+       EV_INTRO,                 /* OM-1's start-up notes, on ACID's BUBBLE: a = a note, + 128 for its start; 0: over */
        EV_HALT };                /* the sequencer stopped, whichever way it was going, and every note let go */
 enum { LOOP_EMPTY, LOOP_IDLE, LOOP_ARMED, LOOP_REC, LOOP_PLAY, LOOP_DUB };
 enum { SEQ_LOOP, SEQ_STEP };
-enum { CLICK_REC, CLICK_ON, CLICK_OFF };       /* the metronome: while recording, always, never */
+enum { CLICK_REC, CLICK_ON, CLICK_OFF };       /* the metronome: while recording, whenever the sequencer runs, never */
 
 /* what the screen needs to know about the sequencer */
 typedef struct SeqInfo {
@@ -366,7 +369,7 @@ int seq_accent(int tick_in_bar);                 /* 2 the bar's first beat, 1 an
  * Only what is played counts (the keys, MIDI in, the arpeggiator): a loop or a pattern going round sets
  * nothing off. And each goes off once, and is ready again when the playing has stopped for a moment or
  * the keys are let go, so the arpeggiator does not set it off every time round either. */
-enum { CUE_TILT, CUE_PIP, CUE_TURBO, CUE_ORBIT, CUE_COZY, CUE_KOI, CUE_HAUNT, CUE_INTRO, NCUE };
+enum { CUE_TILT, CUE_PIP, CUE_TURBO, CUE_ORBIT, CUE_COZY, CUE_KOI, CUE_HAUNT, NCUE };
 #define eng_cue(i) eng_post(EV_CUE, (i))
 uint32_t eng_cues(void);                         /* cues started so far (tests/eggs.c) */
 
@@ -395,7 +398,9 @@ int eng_seq_leds(uint32_t *out, int page_open, int blink);   /* the pattern on t
 uint32_t eng_voices(void);
 void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI out, on MIDI's CHAN */
 int eng_silent(void);
+extern uint32_t eng_click_n;                     /* knocks of the metronome so far (tests/click.c) */
 void ui_loaded(void);                            /* ui.c: another song is in hand, so everything shown is as new */
+int eng_seq_armed(void);                         /* a take is armed (or its asking is still on the way) */
 int eng_queued(void);                            /* events the engine has not got to yet */
 void eng_hold(int on);                           /* main loop: silence, and nothing recorded is read until it is off */
 int eng_song_shape(uint16_t n[16]);              /* main loop: how many notes there are, and in each sixteenth */

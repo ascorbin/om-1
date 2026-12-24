@@ -181,6 +181,8 @@ int main(void)
     go(400);
     n = listen(5000);
     CHECK(n > 0, "and the question goes after three seconds");
+    hold(H1_BTN_REC, 60);                        /* (that tap began an overdub: REC ends it, and held it would no more) */
+    go(100);
     hold(H1_BTN_REC, 3200);
     go(100);
     hold(H1_BTN_REC, 60);                        /* REC again: yes */

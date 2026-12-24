@@ -37,7 +37,7 @@ static const f32 algo_gain[NINST][NALGO] = {           /* (0: an algorithm the i
     /* INK    */ {1.122f, 0.750f, 1.000f, 1.000f, 1.000f, 1.000f, 1.000f, 0.841f, 0.000f},
     /* TURBO  */ {1.189f, 1.000f, 1.000f, 1.189f, 1.585f, 1.000f, 1.259f, 1.000f, 0.000f},
     /* TILT   */ {0.750f, 0.668f, 0.750f, 0.750f, 1.059f, 1.000f, 1.189f, 0.447f, 0.000f},
-    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 0.800f},
+    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 0.720f},
     /* ACID   */ {1.558f, 1.538f, 1.670f, 1.046f, 1.559f, 1.620f, 3.207f, 1.661f, 0.000f},
     /* PLUNK  */ {1.000f, 1.189f, 1.000f, 1.122f, 1.000f, 0.891f, 1.334f, 1.122f, 0.000f},
 };
@@ -162,6 +162,7 @@ int scale_snap(int note)
 static int layers(void) { return st.seq[6] == 1; }
 static uint8_t live_part(void) { return PART(cur_i, st.ip[cur_i].algo < NALGOS(cur_i) ? st.ip[cur_i].algo : 0); }
 static const Blk *part_set(int part);
+static int intro_sound;
 
 /* Velocity: louder, and brighter. The gain is a curve with about 20 dB between the softest note and the
  * hardest; the brightness is a low-pass on the voice (two poles, 12 dB an octave), wide open at 127, near
@@ -716,6 +717,7 @@ static f32 sub_l, sub_r;                         /* what is below hearing in the
 #define SUB_K (H1_TAU * 18.0f * ISR)             /* 18 Hz */
 static uint32_t click_rng = 0x7407C0DEu;
 static int click_at = -1;
+uint32_t eng_click_n;
 static f32 free_pos;                             /* the metronome's own bar, when nothing is running under it */
 static int free_on;
 
@@ -736,8 +738,6 @@ static const uint8_t CUES[] = {
     CW_SQR | CW_CHOP, 45, 43, 13, 0xCC, CW_SQR, 43, 43, 7, 0x00,                                 /* KOI: the frog */
     CW_SQR | CW_CHOP, 47, 44, 22, 0xD0, CW_END,
     CW_NOISE, 112, 98, 5, 0xB8, CW_NOISE, 74, 52, 60, 0xF9, CW_NOISE, 52, 40, 170, 0x90, CW_END, /* HAUNT: thunder */
-    CW_SIN, 62, 62, 30, 0xD6, CW_SIN, 69, 69, 20, 0xD6, CW_SIN, 74, 74, 20, 0xD6,                /* OM-1's intro (ui.c INTRO_NOTE) */
-    CW_SIN, 81, 81, 20, 0xC6, CW_SIN, 78, 78, 50, 0xD4, CW_SIN, 86, 86, 150, 0xC0, CW_END,
 };
 #define CUE_AMP 0.3f
 static const uint8_t *cue_p;                     /* the segment sounding, 0: none */
@@ -806,6 +806,7 @@ static void click_run(f32 pos, int sound)
 {
     int bt = seq_bar_ticks(), tick = (int)pos % bt, e = (int)pos / 24;
     if (e != click_at && sound && seq_accent(tick - tick % 24)) {
+        eng_click_n++;
         click_env = 1.0f;
         click_pe = 1.0f;
         click_ph = click_ph2 = 0.0f;
@@ -873,7 +874,8 @@ static void loop_tick(f32 dticks)
         loop_pos = b < loop_len ? b : b - loop_len;   /* (the take's end, where its held notes end) */
         take_close();
     }
-    click_run(b, s == LOOP_PLAY ? click_mode() == CLICK_ON : click_mode() != CLICK_OFF);
+    if (b < loop_len)                            /* (the one at the end is the next pass's: a take that closes there */
+        click_run(b, s == LOOP_PLAY ? click_mode() == CLICK_ON : click_mode() != CLICK_OFF);   /* has had its last) */
     if (b >= loop_len) {
         b -= loop_len;
         loop_release();
@@ -1133,17 +1135,15 @@ static void step_tick(f32 dticks)
         step_at = at;
         step_fire(at, step_len(at) * 0.85f);
     }
-    click_run((f32)(step_at * seq_grid_ticks()) + step_acc, click_mode() == CLICK_ON);
+    click_run((f32)(step_at * seq_grid_ticks()) + step_acc,
+              click_mode() == CLICK_ON || (click_mode() == CLICK_REC && step_write));   /* (CLICK REC: while WRITE is on) */
 }
 
-/* with nothing playing, the metronome keeps its own bar: while a take is armed, or always if it is ON */
+/* While a take is armed and waits for its first note, the metronome keeps its own bar. With the sequencer stopped and
+ * nothing armed it is silent, on every setting (h1's CLICK ON went on knocking then). */
 static void free_tick(f32 dticks)
 {
-    int cm = click_mode(), s = loop_state, run;
-    if (st.seq[0] == SEQ_STEP)
-        run = !step_playing && cm == CLICK_ON;
-    else
-        run = (s == LOOP_ARMED && cm != CLICK_OFF) || ((s == LOOP_EMPTY || s == LOOP_IDLE) && cm == CLICK_ON);
+    int run = st.seq[0] != SEQ_STEP && loop_state == LOOP_ARMED && click_mode() != CLICK_OFF;
     if (!run) {
         free_on = 0;
         return;
@@ -1251,6 +1251,12 @@ static void eff_note(int note, int on, int vel, int from_midi)
             lev[i].on &= 0x7F;
         loop_pos = 0.0f;
         click_at = -1;
+        if (free_on && free_pos < (f32)(seq_bar_ticks() - 48) && free_pos < loop_len) {
+            loop_pos = free_pos;                 /* on the bar the click has been counting, as a first take is: the */
+            click_at = (int)free_pos / 24;       /* click goes on evenly */
+            if (free_pos < 24.0f)                /* (a hair after the one: the loop's own first notes with it) */
+                loop_play_range(0.0f, free_pos);
+        }
         loop_state = LOOP_DUB;
         arp_acc = 1e9f;
         song_cur = 0;
@@ -1409,6 +1415,13 @@ static void handle(uint32_t e)
     case EV_SUSTAIN: sustain(a & 1); break;
     case EV_CLEAR_LAY: clear_layer(a); break;
     case EV_UNLATCH: unlatch(); phys_down = 0; break;
+    case EV_INTRO:
+        intro_sound = a != 0;
+        if (a & 128)
+            voice_on_part(a & 127, INTRO_PART, 1, 0, 86);
+        else if (a)
+            voice_off_part(a, INTRO_PART, 0);
+        break;
     case EV_HALT: {
         int i;
         loop_stop();
@@ -1751,6 +1764,9 @@ static const Blk *part_set(int part)
     else
         for (k = 0; k < 4; k++)
             r->b.k[k] = (f32)KNOBS(i, PART_ALGO(part))[k] * 0.01f;
+    if (intro_sound && part == INTRO_PART)       /* (the start-up notes sound the same wherever the knobs were left) */
+        for (k = 0; k < 4; k++)
+            r->b.k[k] = (f32)insts[i]->def.knob0[k] * 0.01f;
     if (r->m.kmod_k >= 0)
         r->b.k[r->m.kmod_k] = sat(r->b.k[r->m.kmod_k] + r->m.kmod);
     r->b.step = r->adv == blkno ? 0.0f : (f32)CTRL * ISR;
@@ -2327,6 +2343,7 @@ static APART void stems_out(uint32_t at, uint32_t pos, uint32_t take)
 static volatile int held_off;
 void eng_hold(int on) { held_off = on; }
 int eng_queued(void) { return ev_r != ev_w; }
+int eng_seq_armed(void) { return loop_state == LOOP_ARMED || eng_queued(); }
 
 /* main loop, the sequencer running or not: a note may be counted twice or missed while a take goes on */
 int eng_song_shape(uint16_t n[16])
