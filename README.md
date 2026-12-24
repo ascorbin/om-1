@@ -1,9 +1,21 @@
-# OM-1 v0.05
+# OM-1 v0.06
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**v0.05 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+**v0.06 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.06: Aufnahmen gehen nicht mehr verloren
+
+- **LOOP und STEP spielen zusammen.** Bisher spielte nur der gerade gewählte Modus, nach dem Umschalten waren die Layer des
+  anderen stumm. Jetzt startet und stoppt PLAY beide im gleichen Takt, und Umschalten hält die Musik nicht an. SEQ halten
+  wählt nur noch, wohin aufgenommen wird.
+- **STEP:** ein zweiter Klang desselben Instruments (etwa ORIG BASS über ORIG PIANO) löscht den ersten nicht mehr. Nur
+  derselbe Klang wird auf dem Step ersetzt.
+- **REC halten löscht erst nach 1,6 Sekunden** und kündigt es vorher an (HOLD ON TO CLEAR). Wer vorher loslässt, nimmt auf.
+  Gelöscht wird nur der gewählte Klang, nicht mehr das ganze Instrument. "TAP REC: CLEAR ALL" (nach 3,2 Sekunden) löscht
+  Loop und Steps.
+- **LAYERS aus:** eine Aufnahme über einen gestoppten Loop kommt dazu, statt ihn zu ersetzen.
 
 ## Neu in v0.05
 
@@ -319,10 +331,10 @@ to a DAW. Hold both again to go back. It's never kept, so the FM-1 always starts
 | OCT − / + | Octave, two each way. Press both for the middle octave |
 | MASTER | Volume of everything. A ring in the middle of the screen shows it while it turns, marked GLOBAL |
 | hold EDIT, turn MASTER or SELECT | Volume of the instrument in hand. The same ring, marked INSTRUMENT. MASTER sets it to where the knob stands, SELECT moves it a step a click. Holding EDIT alone shows where it stands |
-| hold SEQ | Swap LOOP and STEP |
+| hold SEQ | Swap LOOP and STEP: where a take goes. Both play together |
 | hold GLO | Metronome: CLICK REC (while recording), CLICK ON (whenever the sequencer runs), CLICK OFF |
 | SEQ + REC | LAYERS on and off (on by default): with it on, each take keeps its own instrument, algorithm and settings |
-| hold REC | Clear the loop or the pattern. With LAYERS on: clear what was recorded on the instrument in hand. Keep holding to three seconds and the screen asks `TAP REC: CLEAR ALL`: tap REC within three seconds to clear everything, or any other button to keep it |
+| hold REC | Clear the loop or the pattern. With LAYERS on: clear what was recorded with the sound in hand (after 1.6 s; it says so before). Keep holding to three seconds and the screen asks `TAP REC: CLEAR ALL`: tap REC within three seconds to clear everything, or any other button to keep it |
 | hold PLAY | With LAYERS on: the layer view. The white keys are the layers: tap one to mute it, hold one to solo it, hold one and turn SELECT for its volume, hold one and press REC to clear it. A quick tap of PLAY still stops and starts |
 | hold PLAY, press OCT+ / OCT- / EDIT | SONG: OCT+ makes a part of the layers heard now (up to 16), OCT- takes the last part off, EDIT turns the song on and off. On, the loop plays one part a pass, in order, round and round |
 | hold HOME | SONGS, and again back to the instrument. Held two seconds: silence everything |

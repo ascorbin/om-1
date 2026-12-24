@@ -60,7 +60,7 @@ static void take(int key)
     tap(H1_BTN_REC);
     go(300);
 }
-static void clear_all(void) { hold(H1_BTN_REC, 3200); tap(H1_BTN_REC); go(300); }
+static void clear_all(void) { hold(H1_BTN_REC, 3500); tap(H1_BTN_REC); go(300); }
 enum { COZY, ORBIT, KOI };
 
 static uint8_t sblob[8192], lblob[H1_LOOP_MAX + H1_SONG_MAX];

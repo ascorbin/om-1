@@ -401,9 +401,7 @@ static int layview_on(void) { return lv_play && (lv_used || now - btn_ms[H1_BTN_
 
 static int seq_running(void)
 {
-    if (seq.mode == SEQ_STEP)
-        return seq.playing;
-    return seq.loop_state == LOOP_PLAY || seq.loop_state == LOOP_DUB || seq.loop_state == LOOP_REC;
+    return seq.running;
 }
 
 static uint32_t lay_heard(void)                  /* bit k: layer k + 1 is there and heard */
@@ -833,7 +831,7 @@ SMALL void h1_button(int btn, int down)
                 songs_clear();
                 return;
             }
-            eng_post(EV_CLEAR, 0);
+            eng_post(EV_CLEAR, 255);
             toast("ALL CLEARED", 0, 0, 0, -1);
             return;
         }
@@ -883,6 +881,8 @@ SMALL void h1_button(int btn, int down)
 }
 
 /* how long SAVE is held for each reset, in milliseconds */
+#define HOLD_WARN 700u                           /* REC held: it says what comes, */
+#define HOLD_CLEAR 1600u                         /* and does it */
 #define HOLD_HUSH 2000u                          /* HOME held this long lets every note go */
 #define HOLD_RESET_ALGO 900u
 #define HOLD_RESET_INST 2200u
@@ -926,28 +926,31 @@ static APART void holds(void)
         btn_fired[H1_BTN_EDIT] = 1;
         ring_show(RING_INST);
     }
-    /* hold REC: clear. With LAYERS on, first what was recorded on the instrument in hand, and held on to
-     * three seconds, the lot (as SAVE resets a step further the longer it is held). */
-    if ((btn_held & (1u << H1_BTN_REC)) && !btn_fired[H1_BTN_REC] && now - btn_ms[H1_BTN_REC] > 700u) {
+    /* hold REC: clear. With LAYERS on, first what was recorded with the sound in hand, and held on to three seconds, the
+     * lot (as SAVE resets a step further the longer it is held). It says so first, and lets go of till then it is a tap:
+     * a firm press is not to cost a layer. */
+    if ((btn_held & (1u << H1_BTN_REC)) && !btn_fired[H1_BTN_REC] && now - btn_ms[H1_BTN_REC] > HOLD_WARN && toast_t > 0.4f)
+        toast("HOLD ON TO CLEAR", 0, 0, 0, -1);
+    if ((btn_held & (1u << H1_BTN_REC)) && !btn_fired[H1_BTN_REC] && now - btn_ms[H1_BTN_REC] > HOLD_CLEAR) {
         btn_fired[H1_BTN_REC] = 1;
         rec_undo();
         if (songs_on) {                          /* the whole song, asked first */
             clear_all_ms = now;
             clear_all = 1;
             toast("TAP REC: CLEAR SONG ", songs_at() + 1, 1, 0, -1);
-        } else if (st.seq[6] && eng_seq_has(st.inst)) {
-            eng_post(EV_CLEAR, 1 + st.inst);
-            toast(insts[st.inst]->name, 0, 0, " CLEARED", -1);
+        } else if (st.seq[6] && eng_seq_has(PART(st.inst, st.ip[st.inst].algo))) {
+            eng_post(EV_CLEAR, PART(st.inst, st.ip[st.inst].algo));
+            toast(insts[st.inst]->algo[st.ip[st.inst].algo], 0, 0, " CLEARED", -1);
             btn_fired[H1_BTN_REC] = 2;           /* (and the lot, if it stays down) */
         } else if (st.seq[6]) {
-            toast(insts[st.inst]->name, 0, 0, " EMPTY", -1);   /* nothing of this instrument's to clear */
+            toast(insts[st.inst]->algo[st.ip[st.inst].algo], 0, 0, " EMPTY", -1);   /* nothing of this sound's to clear */
             btn_fired[H1_BTN_REC] = 2;
         } else {
             eng_post(EV_CLEAR, 0);
             toast(st.seq[0] == SEQ_STEP ? "STEPS CLEARED" : "LOOP CLEARED", 0, 0, 0, -1);
         }
     }
-    if ((btn_held & (1u << H1_BTN_REC)) && btn_fired[H1_BTN_REC] == 2 && now - btn_ms[H1_BTN_REC] > 3000u) {
+    if ((btn_held & (1u << H1_BTN_REC)) && btn_fired[H1_BTN_REC] == 2 && now - btn_ms[H1_BTN_REC] > 3200u) {
         btn_fired[H1_BTN_REC] = 1;               /* the lot only once REC is pressed again: no clearing it all by
                                                   * holding a moment too long (#49) */
         clear_all_ms = now;
@@ -1946,10 +1949,9 @@ uint32_t h1_button_leds(void)
         m |= 1u << H1_BTN_ARP;
     if (st.hud) m |= 1u << H1_BTN_EDIT;
     if (st.keys[3]) m |= 1u << H1_BTN_SEL;
-    if (s == LOOP_PLAY || s == LOOP_DUB || s == LOOP_REC) m |= 1u << H1_BTN_PLAY;
+    if (seq.running) m |= 1u << H1_BTN_PLAY;
     if (s == LOOP_REC || s == LOOP_DUB || (s == LOOP_ARMED && blink)) m |= 1u << H1_BTN_REC;
     if (seq.mode == SEQ_STEP) {
-        if (seq.playing) m |= 1u << H1_BTN_PLAY;
         if (seq.write) m |= 1u << H1_BTN_REC;
     }
     if (st.octave < 0) m |= 1u << H1_BTN_OCTDN;

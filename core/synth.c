@@ -860,6 +860,10 @@ static void loop_play_range(f32 a, f32 b)
     }
 }
 
+static int click_heard(void);
+static void steps_align(f32 pos);
+static int pickup;                               /* a first take begun just before the pattern's bar: that bar line is its start */
+
 static void loop_tick(f32 dticks)
 {
     f32 a, b;
@@ -875,17 +879,19 @@ static void loop_tick(f32 dticks)
         take_close();
     }
     if (b < loop_len)                            /* (the one at the end is the next pass's: a take that closes there */
-        click_run(b, s == LOOP_PLAY ? click_mode() == CLICK_ON : click_mode() != CLICK_OFF);   /* has had its last) */
+        click_run(b, click_heard());             /* has had its last) */
     if (b >= loop_len) {
         b -= loop_len;
         loop_release();
         for (i = 0; i < nlev; i++)
             lev[i].on &= 0x7F;
-        if (s == LOOP_REC) {
+        if (s == LOOP_REC && !pickup) {
             loop_state = LOOP_PLAY;
             rec_forget();
             layers_close();
         }
+        pickup = 0;
+        steps_align(b - dticks);
         click_at = -1;
         song_next();                             /* SONG: the next part, as it comes round */
         loop_play_range(0.0f, b);
@@ -1111,6 +1117,80 @@ static void step_stop(void)
     step_acc = 0.0f;
 }
 
+/* The loop and the steps are one piece (OM-1 0.06): PLAY runs both, whichever is showing, so what was recorded in one is
+ * not gone when the other is. (h1 played only the one showing.) */
+static int loop_going(void) { int s = loop_state; return s == LOOP_REC || s == LOOP_PLAY || s == LOOP_DUB; }
+
+static int steps_any(void)
+{
+    int i, j, n = step_count();
+    for (i = 0; i < n; i++)
+        for (j = 0; j < NSNOTE; j++)
+            if (st.steps[i][j])
+                return 1;
+    return 0;
+}
+
+static f32 steps_total(void)
+{
+    f32 t = 0.0f;
+    int i, n = step_count();
+    for (i = 0; i < n; i++)
+        t += step_len(i);
+    return t;
+}
+
+static f32 steps_pos(void)
+{
+    f32 t = step_acc;
+    int i;
+    for (i = 0; i < step_at; i++)
+        t += step_len(i);
+    return t;
+}
+
+static void steps_start(f32 pos)                 /* the pattern running, from where it is at pos of the loop */
+{
+    f32 all = steps_total();
+    int n = step_count(), i = 0;
+    if (all <= 0.0f)
+        return;
+    pos -= all * (f32)ifloor(pos / all);
+    while (i < n - 1 && pos >= step_len(i))
+        pos -= step_len(i++);
+    step_at = i;
+    step_acc = pos;
+    step_playing = 1;
+    if (pos < 12.0f)                             /* (into a step already: its notes are the next pass's) */
+        step_fire(i, step_len(i) * 0.85f);
+}
+
+/* as the loop comes round: two clocks added up block by block part by a rounding here and there, so where the one fits
+ * into the other the pattern is put back in place */
+static void steps_align(f32 pos)
+{
+    f32 all, l, k, p, off;
+    if (!step_playing)
+        return;
+    all = steps_total();
+    l = minf(all, loop_len);
+    k = maxf(all, loop_len) / l;
+    if (absf(k - (f32)ifloor(k + 0.5f)) > 0.001f)
+        return;
+    p = steps_pos();
+    off = p - l * (f32)ifloor(p / l + 0.5f) - pos;
+    if (absf(off) < 6.0f)
+        step_acc -= off;
+}
+
+static int click_heard(void)                     /* the metronome's setting, for what is going on */
+{
+    int m = click_mode();
+    if (m != CLICK_REC)
+        return m == CLICK_ON;
+    return st.seq[0] == SEQ_STEP ? step_write : loop_state == LOOP_REC || loop_state == LOOP_DUB;
+}
+
 static void step_tick(f32 dticks)
 {
     int n = step_count();
@@ -1128,15 +1208,15 @@ static void step_tick(f32 dticks)
         int at = step_at;
         step_acc = at >= n ? 0.0f : step_acc - step_len(at);
         at = at + 1 >= n ? 0 : at + 1;
-        if (at == 0) {
+        if (at == 0 && !loop_going()) {          /* (with a loop beside it, the loop counts) */
             click_at = -1;
             song_next();                         /* SONG: the next part, as the pattern comes round */
         }
         step_at = at;
         step_fire(at, step_len(at) * 0.85f);
     }
-    click_run((f32)(step_at * seq_grid_ticks()) + step_acc,
-              click_mode() == CLICK_ON || (click_mode() == CLICK_REC && step_write));   /* (CLICK REC: while WRITE is on) */
+    if (!loop_going() && !(loop_state == LOOP_ARMED && st.seq[0] != SEQ_STEP))
+        click_run((f32)(step_at * seq_grid_ticks()) + step_acc, click_heard());
 }
 
 /* While a take is armed and waits for its first note, the metronome keeps its own bar. With the sequencer stopped and
@@ -1152,6 +1232,13 @@ static void free_tick(f32 dticks)
         free_on = 1;
         free_pos = 0.0f;
         click_at = -1;
+    }
+    if (step_playing) {                          /* (over a running pattern: its bar) */
+        f32 p = steps_pos(), bar = (f32)seq_bar_ticks();
+        p -= bar * (f32)ifloor(p / bar);
+        if (p < free_pos)
+            click_at = -1;
+        free_pos = p;
     } else {
         free_pos += dticks;
         if (free_pos >= (f32)seq_bar_ticks()) {
@@ -1185,15 +1272,15 @@ static void step_clear(int i)
         st.steps[i][j] = st.step_part[i][j] = st.step_vel[i][j] = st.step_lay[i][j] = 0;
 }
 
-/* a note's instrument: the one it was played on, or with none kept, the one in hand */
-static int tag_inst(int part) { return part_ok((uint32_t)part) ? PART_INST(part) : cur_i; }
+/* a note's part: the one it was played on, or with none kept, the one in hand */
+static int tag_part(int part) { return part_ok((uint32_t)part) ? part : live_part(); }
 
-/* only the notes of one instrument out of a step: the others close up */
-static void step_clear_inst(int i, int inst)
+/* only the notes of one part (an instrument and its algorithm) out of a step: the others close up */
+static void step_clear_part(int i, int part)
 {
     int j, k = 0;
     for (j = 0; j < NSNOTE; j++)
-        if (st.steps[i][j] && tag_inst(st.step_part[i][j]) != inst) {
+        if (st.steps[i][j] && tag_part(st.step_part[i][j]) != part) {
             st.steps[i][k] = st.steps[i][j];
             st.step_part[i][k] = st.step_part[i][j];
             st.step_vel[i][k] = st.step_vel[i][j];
@@ -1204,11 +1291,12 @@ static void step_clear_inst(int i, int inst)
         st.steps[i][k] = st.step_part[i][k] = st.step_vel[i][k] = st.step_lay[i][k] = 0;
 }
 
-/* a new chord on a step, or a rest: with LAYERS only the instrument in hand gives up its place there */
+/* a new chord on a step, or a rest: with LAYERS only the sound in hand gives up its place there (h1: all of the
+ * instrument's, so a second sound of ORIG written over the first took it away) */
 static void step_empty(int i)
 {
     if (layers())
-        step_clear_inst(i, cur_i);
+        step_clear_part(i, live_part());
     else
         step_clear(i);
 }
@@ -1245,8 +1333,8 @@ static void eff_note(int note, int on, int vel, int from_midi)
         route(note, on, vel, from_midi);
         return;
     }
-    if (on && loop_state == LOOP_ARMED && loop_fresh && nlev && layers()) {
-        int i;                                   /* LAYERS: a take over a stopped loop joins it from the top, */
+    if (on && loop_state == LOOP_ARMED && loop_fresh && nlev) {
+        int i;                                   /* a take over a stopped loop joins it from the top, */
         for (i = 0; i < nlev; i++)               /* and nothing is erased (holding REC is what clears) */
             lev[i].on &= 0x7F;
         loop_pos = 0.0f;
@@ -1257,6 +1345,8 @@ static void eff_note(int note, int on, int vel, int from_midi)
             if (free_pos < 24.0f)                /* (a hair after the one: the loop's own first notes with it) */
                 loop_play_range(0.0f, free_pos);
         }
+        if (!step_playing && steps_any())
+            steps_start(loop_pos);
         loop_state = LOOP_DUB;
         arp_acc = 1e9f;
         song_cur = 0;
@@ -1275,6 +1365,15 @@ static void eff_note(int note, int on, int vel, int from_midi)
             loop_pos = free_pos;                 /* the click was counting: the take starts on its bar, not on your first note */
             click_at = (int)free_pos / 24;
         }
+        pickup = 0;
+        if (step_playing) {                      /* on the running pattern's bar: a note just before the one is a pick-up */
+            if (free_pos > (f32)(seq_bar_ticks() - 48)) {
+                loop_pos = loop_len - ((f32)seq_bar_ticks() - free_pos);
+                click_at = (int)loop_pos / 24;
+                pickup = 1;
+            }
+        } else if (steps_any())
+            steps_start(loop_pos);
         loop_state = LOOP_REC;
         arp_acc = 1e9f;
     }
@@ -1456,11 +1555,16 @@ static void handle(uint32_t e)
         }
         break;
     case EV_SEQ_MODE:
-        loop_stop();
-        step_stop();
+        if (loop_going())                        /* (what plays plays on, a take ends) */
+            loop_state = LOOP_PLAY;
+        else
+            loop_state = nlev ? LOOP_IDLE : LOOP_EMPTY;
+        rec_forget();
         step_write = 0;
         step_gesture = 0;
         layers_close();
+        if (st.seq[0] == SEQ_STEP && loop_going() && !step_playing)
+            steps_start(loop_pos);
         break;
     case EV_STEP_MOVE: {
         int n = step_count(), c = ((step_cursor + a - 128) % n + n) % n;
@@ -1505,49 +1609,63 @@ static void handle(uint32_t e)
         }
         break;
     case EV_PLAY:
-        if (st.seq[0] == SEQ_STEP) {
-            if (step_playing)
-                step_stop();
-            else {
-                step_playing = 1;
-                step_at = 0;
-                step_acc = 0.0f;
-                song_cur = 0;
-                click_at = -1;
-                arp_acc = 1e9f;
-                step_fire(0, step_len(0) * 0.85f);
-            }
+        if (loop_state == LOOP_ARMED) {
+            loop_state = nlev ? LOOP_IDLE : LOOP_EMPTY;
             break;
         }
-        switch (loop_state) {
-        case LOOP_EMPTY: break;
-        case LOOP_IDLE: {
+        if (loop_going() || step_playing) {
+            if (loop_going())
+                loop_stop();
+            step_stop();
+            break;
+        }
+        if (nlev) {
             int i;
             for (i = 0; i < nlev; i++)
                 lev[i].on &= 0x7F;
             loop_pos = 0.0f;
-            click_at = -1;
-            arp_acc = 1e9f;
-            song_cur = 0;
             loop_state = LOOP_PLAY;
-            break;
         }
-        case LOOP_ARMED: loop_state = nlev ? LOOP_IDLE : LOOP_EMPTY; break;
-        default: loop_stop(); break;
+        if (st.seq[0] == SEQ_STEP || steps_any()) {
+            step_playing = 1;
+            step_at = 0;
+            step_acc = 0.0f;
+            step_fire(0, step_len(0) * 0.85f);
         }
+        song_cur = 0;
+        click_at = -1;
+        arp_acc = 1e9f;
         break;
     case EV_CLEAR:
-        if (a > 0 && a <= NINST) {               /* only what was played on one instrument */
-            int i, k = 0, inst = a - 1;
+        if (a == 255) {                          /* the lot: the loop and the steps */
+            int i;
+            step_stop();
+            for (i = 0; i < NSTEP; i++)
+                step_clear(i);
+            step_cursor = 0;
+            loop_release();
+            nlev = 0;
+            rec_forget();
+            loop_gen++;
+            loop_pos = 0.0f;
+            loop_state = LOOP_EMPTY;
+            songp.on = songp.n = 0;
+            songp.known = 0;
+            song_cur = 0;
+            layers_tidy();
+            break;
+        }
+        if (a > 0) {                             /* only what was played on one part */
+            int i, k = 0, part = a;
             seq_release_all();
             if (st.seq[0] == SEQ_STEP) {
                 for (i = 0; i < NSTEP; i++)
-                    step_clear_inst(i, inst);
+                    step_clear_part(i, part);
                 layers_tidy();
                 break;
             }
             for (i = 0; i < nlev; i++)
-                if (tag_inst(lev[i].part) != inst)
+                if (tag_part(lev[i].part) != part)
                     lev[k++] = lev[i];
             nlev = k;
             rec_forget();
@@ -1589,6 +1707,7 @@ void eng_seq_info(SeqInfo *si)
     si->loop_state = loop_state;
     si->loop_pos = loop_len > 0.0f ? loop_pos / loop_len : 0.0f;
     si->playing = step_playing;
+    si->running = step_playing || loop_going();
     si->write = step_write;
     si->per_bar = step_per_bar();
     si->bars = step_bars();
@@ -1966,8 +2085,8 @@ static void block(f32 *L, f32 *R)
     ip = &st.ip[cur_i];                          /* (LAYERS: an event may have changed the instrument in hand) */
     live = live_part();
     if (pending_i < 0) {
-        if (st.seq[0] == SEQ_STEP) step_tick(dticks);
-        else loop_tick(dticks);
+        loop_tick(dticks);
+        step_tick(dticks);
         free_tick(dticks);
         arp_tick(ip, dticks);
     }
@@ -2525,19 +2644,19 @@ uint32_t eng_sounding_lo(void)
     return m;
 }
 
-/* main loop: is anything recorded that was played on this instrument (LAYERS: what holding REC would clear) */
-int eng_seq_has(int inst)
+/* main loop: is anything recorded that was played on this part (LAYERS: what holding REC would clear) */
+int eng_seq_has(int part)
 {
     int i, j, ne = nlev;
     if (st.seq[0] == SEQ_STEP) {
         for (i = 0; i < NSTEP; i++)
             for (j = 0; j < NSNOTE; j++)
-                if (st.steps[i][j] && tag_inst(st.step_part[i][j]) == inst)
+                if (st.steps[i][j] && tag_part(st.step_part[i][j]) == part)
                     return 1;
         return 0;
     }
     for (i = 0; i < ne && i < NLEV; i++)
-        if (tag_inst(lev[i].part) == inst)
+        if (tag_part(lev[i].part) == part)
             return 1;
     return 0;
 }
@@ -2640,7 +2759,7 @@ int eng_loop_taking(void)
 int eng_loop_quiet(void)
 {
     int s = loop_state;
-    return s == LOOP_EMPTY || s == LOOP_IDLE;
+    return (s == LOOP_EMPTY || s == LOOP_IDLE) && !step_playing;
 }
 
 /* main loop: the layers notes are on (in the loop or the steps, whichever is showing) */
@@ -2651,13 +2770,11 @@ int eng_layer_count(void)
     int i, j, n = 0, ne = nlev;
     for (i = 0; i < NLAYER; i++)
         used[i] = 0;
-    if (st.seq[0] == SEQ_STEP) {
-        for (i = 0; i < NSTEP; i++)
-            for (j = 0; j < NSNOTE; j++)
-                if (st.steps[i][j] && st.step_lay[i][j] && st.step_lay[i][j] <= NLAYER)
-                    used[st.step_lay[i][j] - 1] = 1;
-    } else
-        for (i = 0; i < ne && i < NLEV; i++)
+    for (i = 0; i < NSTEP; i++)
+        for (j = 0; j < NSNOTE; j++)
+            if (st.steps[i][j] && st.step_lay[i][j] && st.step_lay[i][j] <= NLAYER)
+                used[st.step_lay[i][j] - 1] = 1;
+    for (i = 0; i < ne && i < NLEV; i++)
             if (lev[i].lay && lev[i].lay <= NLAYER)
                 used[lev[i].lay - 1] = 1;
     for (i = 0; i < NLAYER; i++) {

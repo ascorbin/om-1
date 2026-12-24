@@ -201,7 +201,7 @@ int main(void)
     CHECK(h1_slot() == 5 && rec_n[5] == rec_n[2] && events() == n3, "EDIT and a key: a copy in an empty slot, in hand");
 
     /* ---- clearing ---- */
-    h1_button(H1_BTN_REC, 1); go(900); h1_button(H1_BTN_REC, 0); go(100);
+    h1_button(H1_BTN_REC, 1); go(1800); h1_button(H1_BTN_REC, 0); go(100);
     CHECK(events() == n3, "REC held asks first");
     tap(H1_BTN_REC); go(200);
     CHECK(events() == 0 && h1_rec_empty(), "and tapped again clears the song");

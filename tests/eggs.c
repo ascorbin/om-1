@@ -123,7 +123,7 @@ int main(void)
     }
     CHECK(eng_cues() == n + 1, "the loop playing it back does not set it off");
     tap(H1_BTN_PLAY);
-    h1_button(H1_BTN_REC, 1); go(3300); h1_button(H1_BTN_REC, 0); go(200);       /* (and the loop is cleared) */
+    h1_button(H1_BTN_REC, 1); go(3500); h1_button(H1_BTN_REC, 0); go(200);       /* (and the loop is cleared) */
     tap(H1_BTN_REC);                             /* (REC again: all of it) */
     go(200);
 

@@ -99,6 +99,10 @@ ASAN_OPTIONS=detect_leaks=0 build/songs
 "${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/click.c -o build/click -lm
 ASAN_OPTIONS=detect_leaks=0 build/click
+# what is recorded stays: the loop and the steps play as one (OM-1 0.06)
+"${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/onepiece.c -o build/onepiece -lm
+ASAN_OPTIONS=detect_leaks=0 build/onepiece
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/gfx.c tests/lines.c -o build/h1lines -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1lines

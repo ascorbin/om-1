@@ -322,7 +322,7 @@ int main(void)
     }
 
     /* ---- a layer's note starts on the layer's knobs: TILT's BOUNCE (#52) ---- */
-    hold(H1_BTN_REC, 3200);
+    hold(H1_BTN_REC, 3500);
     tap(H1_BTN_REC);
     go(300);
     inst(TILT);
@@ -364,7 +364,7 @@ int main(void)
     h1_key(0, 0);
 
     /* ---- the CPU guard ---- */
-    hold(H1_BTN_REC, 3200);
+    hold(H1_BTN_REC, 3500);
     tap(H1_BTN_REC);                             /* (everything cleared) */
     go(300);
     inst(HAUNT);

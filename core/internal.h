@@ -296,7 +296,7 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.05"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.06"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INST_ACID 15             /* its place in insts[] */
 #define INTRO_PART PART(INST_ACID, 7)   /* BUBBLE */
@@ -327,7 +327,8 @@ uint8_t *page_value(int page, int i);
 
 /* ---- engine (synth.c): everything below runs in the audio interrupt, except where noted - */
 enum { EV_NOTE_ON = 1, EV_NOTE_OFF, EV_PANIC, EV_INST, EV_UNLATCH, EV_REC, EV_PLAY,
-       EV_CLEAR,                 /* a = 0: everything recorded; a = 1 + an instrument: only what was played on it */
+       EV_CLEAR,                 /* a = 0: everything in the loop, or in the steps, whichever shows; a part: only what was played
+                                  * on it; 255: the loop and the steps */
        EV_STEP_MOVE,             /* the step cursor: a = detents + 128 */
        EV_STEP_REST,             /* empty the step under the cursor and move on */
        EV_SEQ_MODE,              /* loop <-> step: stop whichever was running */
@@ -345,7 +346,8 @@ typedef struct SeqInfo {
     int mode;                    /* SEQ_LOOP or SEQ_STEP */
     int loop_state;
     f32 loop_pos;                /* 0..1 */
-    int playing, write;          /* step mode */
+    int playing, write;          /* the steps: the pattern runs, WRITE is on */
+    int running;                 /* the loop or the steps, or both */
     int nsteps, per_bar, bars;
     int cursor, at;              /* the step being edited, the step sounding */
 } SeqInfo;

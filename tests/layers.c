@@ -163,19 +163,19 @@ int main(void)
     CHECK(seen[A] && seen[B] && seen[C], "LAYERS on again: each part is its own again");
 
     /* hold REC: the part in hand goes, the others stay; held three seconds, everything goes */
-    hold(H1_BTN_REC, 900);
+    hold(H1_BTN_REC, 1800);
     go(400);
     listen(5000);
     CHECK(seen[A] && seen[B] && !seen[C] && only(seen, A, B), "hold REC clears only the instrument in hand");
-    hold(H1_BTN_REC, 900);                       /* (nothing of this instrument left: nothing happens) */
+    hold(H1_BTN_REC, 1800);                       /* (nothing of this instrument left: nothing happens) */
     go(400);
     listen(5000);
     CHECK(seen[A] && seen[B], "hold REC with nothing of this instrument's leaves the rest");
-    hold(H1_BTN_REC, 3200);
+    hold(H1_BTN_REC, 3500);
     go(400);
     n = listen(5000);
     CHECK(n > 0, "hold REC three seconds only asks (#49)");
-    hold(H1_BTN_REC, 3200);
+    hold(H1_BTN_REC, 3500);
     go(4000);
     hold(H1_BTN_REC, 60);                        /* (asked too long ago: a tap of REC then is only a tap) */
     go(400);
@@ -183,7 +183,7 @@ int main(void)
     CHECK(n > 0, "and the question goes after three seconds");
     hold(H1_BTN_REC, 60);                        /* (that tap began an overdub: REC ends it, and held it would no more) */
     go(100);
-    hold(H1_BTN_REC, 3200);
+    hold(H1_BTN_REC, 3500);
     go(100);
     hold(H1_BTN_REC, 60);                        /* REC again: yes */
     go(400);

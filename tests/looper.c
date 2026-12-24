@@ -82,7 +82,7 @@ static int seq_gated(void)                       /* voices the loop holds down n
 static void stop_and_clear(void)
 {
     tap(H1_BTN_PLAY);
-    h1_button(H1_BTN_REC, 1); until(now() + 3300); h1_button(H1_BTN_REC, 0); until(now() + 100);
+    h1_button(H1_BTN_REC, 1); until(now() + 3500); h1_button(H1_BTN_REC, 0); until(now() + 100);
     h1_button(H1_BTN_REC, 1); until(now() + 60); h1_button(H1_BTN_REC, 0); until(now() + 100);   /* (REC again: all of it, #49) */
 }
 

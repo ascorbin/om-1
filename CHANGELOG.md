@@ -1,5 +1,12 @@
 # Changelog
 
+## OM-1 0.06
+
+What is recorded stays. The loop and the steps run together on one bar, whichever is showing, and changing between them does
+not stop them; SEQ held only picks where a take goes. On a step a new chord replaces the notes of its own sound, not of all of
+the instrument's. REC held clears after 1.6 s, says so from 0.7 s, and clears the sound in hand alone; CLEAR ALL is the loop
+and the steps. With LAYERS off a take over a stopped loop joins it. Not yet tried on an FM-1.
+
 ## OM-1 0.05
 
 The start-up picture is ACID's BUBBLE, in picture and sound, with the name small on it. ORIG's ninth voice is VOICE 4.

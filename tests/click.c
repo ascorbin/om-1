@@ -121,7 +121,7 @@ int main(void)
 
     /* holding REC from rest still clears, and arms nothing */
     tap(H1_BTN_PLAY);
-    h1_button(H1_BTN_REC, 1); go(900);
+    h1_button(H1_BTN_REC, 1); go(1800);
     CHECK(events() == 0 && state() == LOOP_EMPTY, "REC held clears what the instrument played");
     h1_button(H1_BTN_REC, 0);
     CHECK(count(1500) == 0 && state() == LOOP_EMPTY, "and leaves nothing armed");
