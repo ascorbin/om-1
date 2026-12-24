@@ -46,11 +46,11 @@ usb_serial = true
 lcd_panel = true
 # firmware.json, for firmware hubs (base/docs/FIRMWARE-JSON.md): the build writes it from these
 title = "OM-1"
-tagline = "Sixteen animated instruments and eight songs, played with touch velocity"
+tagline = "Seventeen animated instruments and eight songs, played with touch velocity"
 # no repository of its own yet: this is h1's, which OM-1 is made from. Change it before OM-1 is published.
 repo = "https://github.com/jakehandy/h1"
 licence = "MIT"
 credits = "OM-1 is made from h1 by Jake Handy (MIT) and plays its keys with the velocity settings of CTL-1 by Charles Vestal, from fm1-base (MPL-2.0). fm1-base and felucca-bsp come from Felucca by Leo Kuroshita, Hügelton Instruments."
 author = "Owi Mahn"
-description = "Sixteen instruments (fourteen of h1's, ORIG and ACID), each a full-screen animated picture you play, with velocity from the FM-1's own keys: how hard a key is struck sets how loud and bright it sounds, and goes out over USB MIDI. Eight song slots keep whole recordings."
+description = "Seventeen instruments (fifteen of h1's, ORIG and ACID), each a full-screen animated picture you play, with velocity from the FM-1's own keys: how hard a key is struck sets how loud and bright it sounds, and goes out over USB MIDI. Eight song slots keep whole recordings."
 tags = ["synth", "sequencer", "experimental"]

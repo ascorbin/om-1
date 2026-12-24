@@ -12,7 +12,7 @@ import sys
 import zlib
 
 INSTRUMENTS = ["COZY", "ORBIT", "KOI", "HAUNT", "TIDE", "PIP", "BONK", "URCHIN", "TWANG", "LAVA", "KNOT", "INK",
-               "TURBO", "TILT", "ORIG", "ACID"]                              # a loop of OM-1 0.03 (version 3)
+               "TURBO", "TILT", "ORIG", "ACID", "PLUNK"]                     # a loop of OM-1 0.03 (version 3)
 INSTRUMENTS_2 = INSTRUMENTS[:12] + ["BARD", "TURBO", "TILT", "PLUNK", "ORIG", "ACID"]   # and of before (version 2)
 METERS = [(4, 4), (3, 4), (5, 4), (6, 8), (7, 8)]
 LOOP_MAGIC = 0x504C3148                         # "H1LP", synth.c

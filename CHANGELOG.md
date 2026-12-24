@@ -1,5 +1,10 @@
 # Changelog
 
+## OM-1 0.04
+
+PLUNK is back, as the last instrument. ORIG's ninth voice is VOICE 7 instead of VOICE 5, with another picture, and ORIG plays
+the pitch envelope of its voices. States and songs of 0.03 are read as they are. Not yet tried on an FM-1.
+
 ## OM-1 0.03
 
 SONGS: a place among the instruments, after the last, that makes no sound and keeps eight whole recordings (loop, steps,

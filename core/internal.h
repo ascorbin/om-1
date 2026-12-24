@@ -8,7 +8,7 @@
 #define NVOICE 8
 #define NSTEP 64                 /* the step sequencer's pattern, at most */
 #define NSNOTE 8                 /* notes a step holds, at most */
-#define NINST 16
+#define NINST 17
 #define NALGO 9                  /* algorithms an instrument may have: eight each, and LAVA a ninth (HOOVER) */
 #define NLAYER 16                /* recorded layers, each with its own settings */
 #define NLEV 2048                /* the loop's events, a note-on and a note-off a note, across every layer */
@@ -76,7 +76,7 @@ typedef struct InstParams {
 
 #define H1_MAGIC 0x31483148u     /* "H1H1" */
 #define H1_VERSION 11u
-/* Version 11 (OM-1 0.03) is version 10 without BARD and PLUNK: the instruments after them have moved up (h1.c, OLD_OF). */
+/* Version 11 (OM-1 0.03) is version 10 without BARD, and without PLUNK, which OM-1 0.04 put back as the last (h1.c, OLD_OF). */
 #define H1_V10_NINST 18
 /* Version 10 (OM-1 0.02) is version 9 with eighteen slots, for ORIG and ACID.
  * Version 9 has room for NSLOT instruments of NALGO algorithms, and says in ninst how many it was saved
@@ -274,7 +274,7 @@ typedef struct InstDef {
 } InstDef;
 
 extern const InstDef inst_pip, inst_bonk, inst_urchin, inst_twang, inst_lava, inst_knot, inst_ink, inst_tide, inst_haunt,
-                     inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_orig, inst_acid;
+                     inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_plunk, inst_orig, inst_acid;
 extern const InstDef *const insts[NINST];
 /* how many algorithms an instrument has: eight, or nine where it names a ninth */
 #define NALGOS(i) (insts[i]->algo[NALGO - 1] ? NALGO : NALGO - 1)
@@ -296,7 +296,7 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.03"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.04"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INTRO_CUE_MS 300u        /* the notes begin a moment in, once the output is up */
 extern uint8_t opt[NOPT];

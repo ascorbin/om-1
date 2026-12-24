@@ -1,9 +1,17 @@
-# OM-1 v0.03
+# OM-1 v0.04
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**v0.03 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+**v0.04 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.04
+
+- **PLUNK ist wieder da**, jetzt als letztes Instrument vor SONGS. Beim Update direkt von v0.02 (oder h1) spielen alte
+  PLUNK-Aufnahmen wieder mit PLUNK. Was v0.03 schon auf BONK umgeschrieben hat, bleibt auf BONK.
+- **ORIG: VOICE 7** (FM-1-Werksbank, Platz 92) statt VOICE 5, mit der Tonhöhen-Hüllkurve des Originals: der Ton gleitet
+  hinein. Im Bild steigt über jeder gehaltenen Taste Luft auf.
+- Songs und Einstellungen aus v0.03 werden übernommen.
 
 ## Neu in v0.03
 
@@ -23,10 +31,10 @@ Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Cha
 
   Aufnehmen: in SONGS den Platz wählen, dann zu einem Instrument drehen und wie gewohnt aufnehmen. Beim Wechseln hält
   die Musik kurz an, weil der Speicher nur in Stille beschrieben wird.
-- **ORIG: VOICE 5** als neunter Klang (FM-1-Werksbank, Platz 84).
+- **ORIG:** ein neunter Klang (seit v0.04: VOICE 7).
 - **Neue Animationen** in 3D: neun für ORIG (jeder Klang baut den FM-1 anders um), acht für ACID (Zitrone mit
   Eiswürfeln, Sternen, Strahlen, Kugeln ...). Bei jeder Note bricht das Bild per Datamosh.
-- **PLUNK und BARD sind entfernt.** Aufnahmen mit ihnen spielen weiter: BARD klingt jetzt mit TWANG, PLUNK mit BONK.
+- **BARD ist entfernt** (PLUNK war es nur in v0.03). Aufnahmen mit BARD spielen weiter, jetzt mit TWANG.
 - Der Loop aus v0.02 liegt nach dem Update in Song 1.
 
 Zurück auf v0.02: Einstellungen und Loop beginnen dort neu, die acht Songs bleiben im Speicher liegen.
@@ -111,6 +119,7 @@ the details and the manual `.fwsc` route.
 <img src="docs/img/cozy.webp" width="104" alt="COZY"> <img src="docs/img/orbit.webp" width="104" alt="ORBIT"> <img src="docs/img/koi.webp" width="104" alt="KOI"> <img src="docs/img/haunt.webp" width="104" alt="HAUNT"> <img src="docs/img/tide.webp" width="104" alt="TIDE">
 <img src="docs/img/pip.webp" width="104" alt="PIP"> <img src="docs/img/bonk.webp" width="104" alt="BONK"> <img src="docs/img/urchin.webp" width="104" alt="URCHIN"> <img src="docs/img/twang.webp" width="104" alt="TWANG"> <img src="docs/img/lava.webp" width="104" alt="LAVA">
 <img src="docs/img/knot.webp" width="104" alt="KNOT"> <img src="docs/img/ink.webp" width="104" alt="INK"> <img src="docs/img/turbo.webp" width="104" alt="TURBO"> <img src="docs/img/tilt.webp" width="104" alt="TILT">
+<img src="docs/img/plunk.webp" width="104" alt="PLUNK">
 </p>
 
 **The full guide is at [jakehandy.com/h1](https://jakehandy.com/h1).** It covers every instrument's
@@ -132,6 +141,7 @@ knobs and algorithms, the settings pages, loop and step recording, and FAQs.
 | **INK** | gliding lead | SLIDE, SHAKE, PRESS, DRY |
 | **TURBO** | eighties synths, a little tape-warped | CHORUS, TAPE, GLARE, DRIVE |
 | **TILT** | electronic drum kits, 8-bit first, on a pinball table that is a drum kit: the kick is the flippers, the snare and toms are the bumpers, the crash fires the plunger | TUNE, DECAY, BOUNCE, BITS |
+| **PLUNK** | drum kits of recorded hits: gong, bells, darbuka, congas, timpani, anvil; a steel tongue drum in the grass of a garden in the rain, by a stone lantern | TUNE, DECAY, WIND, STORM |
 
 <p>
 <img src="docs/img/page.png" width="200" alt="A settings page: four columns, one per knob"> <img src="docs/img/step.png" width="200" alt="A step pattern, the notches along the bottom"> <img src="docs/img/hud.png" width="200" alt="TIDE with the knob strip pinned">
@@ -411,7 +421,7 @@ fm1-browser-simulator, to the guide site.
 
 ## Licence
 
-h1 is [MIT](LICENSE). The recordings TWANG is built on are public domain (CC0); [docs/SAMPLES.md](docs/SAMPLES.md) credits each one.
+h1 is [MIT](LICENSE). The recordings TWANG and PLUNK are built on are public domain (CC0); [docs/SAMPLES.md](docs/SAMPLES.md) credits each one.
 
 The firmware package also contains [fm1-base](https://github.com/charlesvestal/fm1-base) by
 Charles Vestal and [felucca-bsp](https://github.com/hugelton/felucca-bsp), which come from

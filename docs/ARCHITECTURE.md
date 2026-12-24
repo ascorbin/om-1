@@ -9,6 +9,7 @@ core/        the whole firmware: portable C99, single-precision float, no libc, 
   ui.c         what every control does, the name flash, the knob strip, the settings pages
   inst_*.c     one file per instrument: its sound and its picture, side by side
   smp.c        plays the recordings TWANG is built on (smp_data.c, written by tools/samples)
+  plunk_data.c  PLUNK's recorded hits (written by tools/samples/drums.py; inst_plunk.c plays them)
   solid.c      small solids in perspective: ORIG's and ACID's pictures (OM-1)
   songs.c      SONGS: eight slots for whole recordings, their screen and controls (OM-1; the flash side is app.c, songs_step)
   str.h        the string those recordings' plucks are fed into
@@ -187,8 +188,8 @@ CC 20-23 as the home knobs turn. Never a note or a CC 123 that came in over MIDI
 echoes its input does not loop. A note-on or a knob goes out only while the USB queue has room to spare
 (app.c), so a full queue never leaves a note-off out. The device sends it over USB; the FM-1's TRS jack is an input only.
 
-(OM-1 0.02 wrote version 10, with 18 slots, and 0.03 writes version 11: the same without BARD and PLUNK, their notes going
-to TWANG and BONK, h1.c `OLD_OF`, `NEW_OF`. What follows is h1's.) The saved state is version 9 (3344 bytes; 7 was never released). It has room for 16 instruments
+(OM-1 0.02 wrote version 10, with 18 slots, and 0.03 writes version 11: the same without BARD, whose notes go
+to TWANG, and with PLUNK last, h1.c `OLD_OF`, `NEW_OF`. What follows is h1's.) The saved state is version 9 (3344 bytes; 7 was never released). It has room for 16 instruments
 (`NSLOT`) of nine algorithms each, and keeps in `ninst` how many instruments it was saved with: on a
 load, the slots from there on come up as new, so adding an instrument (TILT and PLUNK) needs no new
 version; they are last in PRESETS so that an instrument's number, which a recorded note's part holds,

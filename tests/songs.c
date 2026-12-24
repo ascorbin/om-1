@@ -246,7 +246,7 @@ int main(void)
         CHECK(h1_instrument() < NINST, "a spoilt record does no harm");
     }
 
-    /* ---- 0.02's state: BARD (12) and PLUNK (15) out ---- */
+    /* ---- 0.02's state: BARD (12) out, PLUNK (15) last ---- */
     {
         static uint8_t b10[sizeof(H1State)];
         static uint8_t loop[12 + 8 * 4 + H1_SONG_MAX];
@@ -271,13 +271,34 @@ int main(void)
         h1_init(44100);
         CHECK(h1_state_load(b10, sizeof b10) == 0, "a version 10 state loads");
         CHECK(h1_instrument() == 14 && !strcmp(h1_instrument_name(14), "ORIG"), "ORIG was in hand and is");
-        for (i = 0; i < 16; i++) {
-            static const uint8_t OLD[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17};
+        for (i = 0; i < 17; i++) {
+            static const uint8_t OLD[17] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17, 15};
             int q = OLD[i];
             CHECK(st.ip[i].fx[0] == q && st.ip[i].algo == q % 8 && st.ink[i][0] == 100 + q && st.knob[i][8][2] == q * 5 + 8, "each with its own");
             CHECK(st.step_part[q][0] == PART(i, 3), "and what was played on it");
         }
-        CHECK(st.step_part[12][0] == PART(8, 3) && st.step_part[15][0] == PART(6, 3), "BARD's notes on TWANG, PLUNK's on BONK");
+        CHECK(st.step_part[12][0] == PART(8, 3) && st.step_part[15][0] == PART(16, 3), "BARD's notes on TWANG, PLUNK's on PLUNK");
+        /* 0.03's state: sixteen instruments, and PLUNK as new after them */
+        h1_init(44100);
+        memcpy(b10, &st, sizeof st);
+        o->ninst = 16;
+        o->ip[15].fx[0] = 44;
+        memset(&o->ip[16], 0xEE, sizeof o->ip[16]);
+        memset(o->knob[16], 0, sizeof o->knob[16]);
+        CHECK(h1_state_load(b10, sizeof b10) == 0 && st.ip[15].fx[0] == 44 && !memcmp(&st.ip[16], &insts[16]->def, sizeof st.ip[16]) &&
+              !memcmp(st.knob[16][3], insts[16]->def.knob0, 4), "0.03's state: PLUNK is new, the rest as it was");
+        /* and 0.03's song: its settings are of sixteen */
+        {
+            uint32_t len = h1_rec_size(), at = len - 16 - 17 * (sizeof(InstParams) + NALGO * 4), m = 16 * sizeof(InstParams);
+            st.ip[15].fx[0] = 55; st.knob[15][8][3] = 66; st.ip[16].fx[0] = 11;
+            h1_rec_size();
+            h1_rec_read(0, tmp, len);
+            tmp[at + 4] = 16;
+            memmove(tmp + at + 16 + m, tmp + at + 16 + m + sizeof(InstParams), 16 * NALGO * 4);
+            st.ip[15].fx[0] = st.knob[15][8][3] = 0; st.ip[16].fx[0] = 22;
+            h1_rec_load(tmp, len - sizeof(InstParams) - NALGO * 4, 0);
+            CHECK(st.ip[15].fx[0] == 55 && st.knob[15][8][3] == 66 && st.ip[16].fx[0] == 22, "0.03's song loads, and leaves PLUNK alone");
+        }
         /* a loop of 0.02 */
         h1_init(44100);
         memcpy(loop, h1_loop(&n), 12);

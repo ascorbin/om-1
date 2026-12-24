@@ -9,7 +9,7 @@
  * The picture is the FM-1 itself in the round (solid.h), its keys going down as they are played, its knobs where the
  * hand has them and the sound on its display. Each voice makes something else of it: rings of sound round it, a
  * loudspeaker, a horn, bells behind it, bars and mallets, a harmonica's holes, a lid that jumps off its strings, a
- * harp's arm, a mouth that sings.
+ * harp's arm, breath that goes up.
  *
  * The envelopes, the levels' scaling and the algorithm table follow Google's music-synthesizer-for-android (msfa)
  * and its version in Dexed, Copyright 2012 Google Inc., 2017 Pascal Gauthier, Apache License 2.0: here written anew
@@ -28,7 +28,7 @@ typedef struct DxOp {
     int16_t out;                 /* the level it plays at: output level, key scaling, velocity (256 a doubling) */
     uint8_t rs, ix;              /* the key's rate scaling; the stage, 0..3, 4: at its end */
 } DxOp;
-typedef struct DxVoice { DxOp op[6]; f32 fb0, fb1, low; uint8_t voice, off; } DxVoice;
+typedef struct DxVoice { DxOp op[6]; f32 fb0, fb1, low, pit; uint8_t voice, off, pix; } DxVoice;   /* pit: the pitch envelope, in octaves; pix: its stage */
 static DxVoice dx[NVOICE];
 #define OV(a) ((uint32_t)(a) < NALGO ? (a) : 0)   /* a voice for each algorithm, all nine */
 
@@ -121,6 +121,18 @@ static void orig_block(const Blk *b)
     G.chor = b->k[3];
 }
 
+/* the pitch envelope: a level's place in octaves, a rate's octaves a second (msfa's tables, by straight pieces) */
+static SMALL f32 peg_lev(int l)
+{
+    static const uint8_t X[9] = {0, 3, 7, 12, 17, 82, 88, 95, 99};
+    static const int16_t Y[9] = {-128, -95, -61, -43, -33, 32, 43, 82, 127};
+    int i = 0;
+    while (i < 7 && l > X[i + 1])
+        i++;
+    return ((f32)Y[i] + (f32)((Y[i + 1] - Y[i]) * (l - X[i])) / (f32)(X[i + 1] - X[i])) * (1.0f / 32.0f);
+}
+static f32 peg_rate(int r) { return (r < 27 ? 1.0f + 0.53f * (f32)r : 15.0f * exp2fx((f32)(r - 27) * 0.0575f)) * (1.0f / 21.3f); }
+
 static void orig_note(Voice *v, const Blk *b)
 {
     DxVoice *d = &dx[v->idx & (NVOICE - 1)];
@@ -130,6 +142,8 @@ static void orig_note(Voice *v, const Blk *b)
     d->voice = (uint8_t)(OV(b->algo));
     d->off = 0;
     d->fb0 = d->fb1 = d->low = 0.0f;
+    d->pit = peg_lev(ORIG_VOICE[OV(b->algo)][109]);
+    d->pix = 0;
     for (k = 0; k < 6; k++, p += 17) {
         DxOp *o = &d->op[k];
         int s = p[13] >> 2 & 7, r = iclamp(note / 3 - 7, 0, 31), c = p[15] >> 1 & 31;
@@ -173,8 +187,17 @@ static void orig_render(Voice *v, const Blk *b, f32 *out, int n)
         d->off = 1;
         for (k = 0; k < 6; k++)
             op_stage(&d->op[k], p + 17 * k, 3);
+        d->pix = 3;
     }
-    f = mtof(v->pitch + b->bend + (f32)p[117] - 24.0f) * exp2fx(G.pmd * G.lfo * late) * b->isr;
+    if (d->pix < 3 || (d->pix == 3 && d->off)) {
+        f32 to = peg_lev(p[106 + d->pix]), go = peg_rate(p[102 + d->pix]) * (f32)n * b->isr;
+        if (absf(to - d->pit) <= go) {
+            d->pit = to;
+            d->pix++;
+        } else
+            d->pit += to > d->pit ? go : -go;
+    }
+    f = mtof(v->pitch + b->bend + (f32)p[117] - 24.0f) * exp2fx(G.pmd * G.lfo * late + d->pit) * b->isr;
     fbk = fb ? exp2fx((f32)(fb - 9)) : 0.0f;
     tr = G.trem * (0.5f - 0.5f * G.lfo) * late;
 
@@ -250,7 +273,7 @@ static void orig_render(Voice *v, const Blk *b, f32 *out, int n)
         }
         has |= 1 << ob;
     }
-    if (d->voice == 8) {                         /* VOICE 5 beats against itself at a few hertz: not heard, only loud */
+    if (d->voice == 8) {                         /* what VOICE 7 has below the notes is not heard, only loud */
         f32 low = d->low;
         for (i = 0; i < n; i++) {
             low += (out[i] - low) * 0.006f;
@@ -385,7 +408,7 @@ static APART void o_wave(f32 x, f32 z, f32 r0, f32 grow, f32 rise, f32 y, f32 w)
         }
 }
 
-enum { EPIANO, BASS1, BRASS1, TUBES, MARIMBA1, HARMONICA1, CLAV1, HARP1, VOICE5 };
+enum { EPIANO, BASS1, BRASS1, TUBES, MARIMBA1, HARMONICA1, CLAV1, HARP1, VOICE7 };
 
 static APART void o_clav(void)                   /* the case opened: its floor and the strings in it */
 {
@@ -523,59 +546,31 @@ static APART void o_harp(void)                   /* the arm, and a string to it 
     }
 }
 
-/* VOICE 5: a mouth stands behind the keys and sings: it opens with the sound, wide for a high note and round for a
- * low one, and its breath comes out in rings */
-#define LIPN 26
-static APART void lip(f32 rx, f32 ry, f32 bow, f32 z, f32 fill, f32 w, f32 a)
+/* VOICE 7: breath. From every key that is held a sheaf of fine lines goes up like warm air: it sways, opens the
+ * higher it gets, and is lost at the top */
+static APART void o_breath(void)
 {
-    f32 q[2 * LIPN];
-    int i;
-    for (i = 0; i < LIPN; i++) {
-        f32 t = (f32)i * (1.0f / (f32)LIPN), c = CS(t), s = SN(t), ac = absf(c);
-        f32 y = ry * s * (s > 0.0f ? 1.0f - 0.22f * ac : 1.12f - 0.20f * ac);
-        P2 p;
-        if (s > 0.0f)                            /* the upper lip dips in the middle */
-            y -= bow * maxf(0.0f, 1.0f - ac * 3.2f);
-        p = sd_pt(rx * c, 60.0f + y, z);
-        q[2 * i] = p.x;
-        q[2 * i + 1] = p.y;
-    }
-    if (fill >= 0.0f) {
-        g_mode(G_PAINT);
-        sd_fill(q, LIPN, fill);
-        g_mode(G_MAX);
-    }
-    if (w > 0.0f)
-        g_poly(q, LIPN, 1, w, a);
-}
-static APART void o_mouth(const Vis *vis)
-{
-    f32 open = sat(0.07f + 0.95f * o_amp + 0.45f * o_hit), hi = sat((vis->last_pitch - 48.0f) * (1.0f / 36.0f));
-    f32 rx = 50.0f + 9.0f * hi - 13.0f * open * (1.0f - hi), ry = 13.0f + 24.0f * open, ix = rx - 13.0f, iy = maxf(ry - 12.0f, 1.0f);
-    int k;
-    lip(rx, ry, 5.0f, -38.0f, 0.30f + 0.25f * o_hit, 3.0f, 1.0f);
-    lip(ix, iy, 1.5f * open, -38.0f, 0.0f, 2.2f, 1.0f);
-    if (iy > 7.0f) {
-        f32 t = iy * 0.80f, tw = ix * 0.62f, h = minf(7.0f, iy * 0.34f);
-        g_mode(G_PAINT);                         /* the teeth, and the tongue */
-        sd_quad(sd_pt(-tw, 60.0f + t, -38.0f), sd_pt(tw, 60.0f + t, -38.0f), sd_pt(tw * 1.12f, 60.0f + t - h, -38.0f), sd_pt(-tw * 1.12f, 60.0f + t - h, -38.0f), 0.95f);
-        g_mode(G_MAX);
-        for (k = -2; k <= 2; k++) {
-            P2 a = sd_pt((f32)k * tw * 0.36f, 60.0f + t, -38.0f), b = sd_pt((f32)k * tw * 0.38f, 60.0f + t - h, -38.0f);
-            g_mode(G_PAINT);
-            g_line(a.x, a.y, b.x, b.y, 1.2f, 0.0f);
-            g_mode(G_MAX);
-        }
-        {
-            P2 a = sd_pt(0.0f, 60.0f - iy * 0.62f, -38.0f), b = sd_pt(ix * 0.5f, 60.0f - iy * 0.62f, -38.0f);
-            g_ellipse(a.x, a.y, absf(b.x - a.x), iy * 0.36f, 0.0f, 0.45f);
+    int i, j, k, held = 0, ns;
+    for (i = 0; i < 13; i++)
+        held += kd[i] > 0.05f;
+    ns = held > 5 ? 3 : held > 3 ? 4 : 6;        /* (fewer lines each when there are many) */
+    for (i = 0; i < 13; i++) {
+        f32 d = kd[i], x = key_x(i), z = BLK(i) ? 6.0f : 28.0f, h = (116.0f - 2.0f * (f32)i) * smooth01(d);
+        f32 ph = o_clk * 0.22f + (f32)i * 0.19f, sway = 9.0f + 9.0f * o_amp;
+        if (d <= 0.05f)
+            continue;
+        for (j = 0; j < ns; j++) {
+            f32 s = ((f32)j + 0.5f) / (f32)ns * 2.0f - 1.0f, own = (f32)j * 0.11f;
+            P2 o = sd_pt(x + s * 3.0f, 4.0f, z);
+            for (k = 1; k <= 11; k++) {
+                f32 u = (f32)k * (1.0f / 11.0f), open = s * (3.0f + 15.0f * u * u);
+                P2 p = sd_pt(x + open + sway * u * SN(ph - 0.55f * u) + 4.0f * u * SN(ph * 2.0f + own - 1.1f * u), 4.0f + h * u, z - 14.0f * u);
+                f32 pulse = 0.65f + 0.35f * SN(o_clk * 1.3f - u * 1.6f + own);     /* (brighter places travel up it) */
+                g_line(o.x, o.y, p.x, p.y, 2.2f - 1.0f * u, minf(1.0f, 1.3f * d * (1.0f - u * u * u) * pulse));
+                o = p;
+            }
         }
     }
-    for (k = 0; k < 5; k++)
-        if (o_ring[k] > 0.05f) {
-            f32 u = 1.0f - o_ring[k];
-            lip(ix + 78.0f * u, iy + 62.0f * u, 0.0f, -38.0f + 40.0f * u, -1.0f, 0.8f + 2.6f * o_ring[k], 0.85f * o_ring[k]);
-        }
 }
 
 static SMALL void orig_draw(const Vis *vis)
@@ -612,7 +607,7 @@ static SMALL void orig_draw(const Vis *vis)
             down[k > 12 ? k - 12 : k] = 1;
         }
     for (i = 0; i < 13; i++)
-        kd[i] = to_ease(kd[i], (f32)down[i], down[i] ? 42.0f : (v == TUBES || v == HARP1 ? 5.5f : 26.0f), dt);
+        kd[i] = to_ease(kd[i], (f32)down[i], down[i] ? 42.0f : (v == TUBES || v == HARP1 || v == VOICE7 ? 5.5f : 26.0f), dt);
 
     s5 = SN(o_clk * 0.2f);
     s10 = SN(o_clk * 0.1f);
@@ -626,10 +621,10 @@ static SMALL void orig_draw(const Vis *vis)
     case HARMONICA1: sd_cam(T(0.40f * s5), T(0.42f), T(0.05f * s5), 400.0f, 120.0f, 112.0f); break;
     case CLAV1: sd_cam(T(-0.38f + 0.08f * s10), T(0.62f), 0.0f, 470.0f, 120.0f, 122.0f); break;
     case HARP1: sd_cam(T(0.34f + 0.10f * s10), T(0.44f), 0.0f, 480.0f, 120.0f, 150.0f); break;
-    case VOICE5: sd_cam(T(0.24f * s5), T(0.50f), T(0.06f * s5), 470.0f, 120.0f, 148.0f - 4.0f * o_hit); break;
+    case VOICE7: sd_cam(T(-0.24f + 0.12f * s10), T(0.50f), T(0.03f * s5), 480.0f, 120.0f, 158.0f); break;
     }
 #undef T
-    side = v == BRASS1 || v == HARP1 || v == TUBES || v == VOICE5 ? 0.17f : 0.0f;
+    side = v == BRASS1 || v == HARP1 || v == TUBES || v == VOICE7 ? 0.17f : 0.0f;
     tp = v == BRASS1 ? 0.08f : 0.0f;
     if (v == EPIANO)
         for (k = 0; k < 5; k++)
@@ -686,8 +681,7 @@ static SMALL void orig_draw(const Vis *vis)
         for (i = 0; i < 4; i++)
             o_knob(vis, i, -20.0f + (f32)i * 19.0f, -34.0f, 6.2f, 0.0f);
         break;
-    case VOICE5:
-        o_mouth(vis);
+    case VOICE7:
         o_screen(vis, -50.0f, -21.0f, 34.0f, 28.0f);
         for (i = 0; i < 4; i++)
             o_knob(vis, i, -14.0f + (f32)i * 20.0f, -22.0f, 6.6f, 0.0f);
@@ -699,13 +693,15 @@ static SMALL void orig_draw(const Vis *vis)
         o_keys(side);
     if (v == HARP1)
         o_harp();
+    if (v == VOICE7)
+        o_breath();
 }
 
 const InstDef inst_orig = {
     "ORIG",
     {176, 180, 186},
     {"BRIGHT", "LENGTH", "VIBE", "CHORUS"},
-    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 5"},
+    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 7"},
     {{50, 50, 0, 25}, 0, {0, 50, 100, 72}, {0, 55, 0, 0}, {8, 3, 18, 50}, {0, 3, 1, 60}, {0, 0, 0}},
     0.1f,
     orig_block, orig_note, orig_render, orig_post, orig_draw,

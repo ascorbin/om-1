@@ -118,7 +118,7 @@ typedef char v8_is_3160_bytes[H1_VERSION_8_SIZE == 3160u ? 1 : -1];
 typedef char v9_is_3344_bytes[H1_VERSION_9_SIZE == 3344u ? 1 : -1];
 typedef char v9_head_is_the_same[offsetof(H1V9, ip) == offsetof(H1State, ip) ? 1 : -1];
 typedef char old_head_is_the_same[offsetof(H1Old, ip) == offsetof(H1State, ip) ? 1 : -1];
-typedef char parts_of_v10_fit[1 + H1_V10_NINST * NALGO <= 255 && PART(NINST - 1, 8) == 1 + 15 * 9 + 8 ? 1 : -1];
+typedef char parts_of_v10_fit[1 + H1_V10_NINST * NALGO <= 255 && PART(NINST - 1, 8) == 1 + 16 * 9 + 8 ? 1 : -1];
 typedef char the_slots_hold_the_instruments[NINST <= NSLOT && NSLOT * NALGO < 255 ? 1 : -1];
 typedef char meta_holds_the_layers[H1_META_N == 6 + 3 * NLAYER ? 1 : -1];
 typedef char v11_fits_a_store_object[sizeof(H1State) <= 3840u ? 1 : -1];
@@ -171,10 +171,10 @@ SMALL static void song_tidy(void)
 }
 
 /* the slots version 10 had, by what stands in them now */
-static const uint8_t OLD_OF[NINST] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17};
-/* and where each of its instruments went. What was recorded on the two that are gone goes on sounding on the one
- * nearest: BARD on TWANG (both plucked and bowed recordings), PLUNK on BONK (the same drum on the same key). */
-static const uint8_t NEW_OF[H1_V10_NINST] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 8, 12, 13, 6, 14, 15};
+static const uint8_t OLD_OF[NINST] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17, 15};
+/* and where each of its instruments went. What was recorded on BARD, which is gone, goes on sounding on
+ * TWANG (both plucked and bowed recordings). PLUNK is the last now. */
+static const uint8_t NEW_OF[H1_V10_NINST] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 8, 12, 13, 16, 14, 15};
 SMALL uint8_t part_v10(uint32_t p)
 {
     p -= 1u;
@@ -301,9 +301,12 @@ SMALL int h1_state_load(const void *blob, uint32_t size)
             st.layer[i].part = PART_V8(st.layer[i].part);
         had = (int)H1_OLD_NINST;
     }
-    if (was != H1_VERSION) {                     /* BARD and PLUNK out, those after them up */
-        for (i = 0; i < NINST; i++) {
-            int o = OLD_OF[i];
+    if (was != H1_VERSION) {                     /* BARD out, those after it up, PLUNK last */
+        int q;
+        for (q = 0; q < NINST; q++) {
+            int o;
+            i = q == 15 ? 16 : q == 16 ? 15 : q;   /* (in place: PLUNK is taken before ACID goes where it stood) */
+            o = OLD_OF[i];
             if (o >= had) {
                 as_new |= 1u << i;
                 continue;
@@ -564,9 +567,11 @@ SMALL int h1_rec_load(const uint8_t *b, uint32_t n, int slot)
         eng_hold(1);
         r = h1_loop_load(b, n);
         at = 12u + 8u * ((uint32_t)b[6] | (uint32_t)b[7] << 8) + SONG_N;
-        if (!r && n >= at + TONE_N && b[at] == (uint8_t)TONE_MAGIC && b[at + 1] == (uint8_t)(TONE_MAGIC >> 8)
-            && b[at + 2] == (uint8_t)(TONE_MAGIC >> 16) && b[at + 3] == (uint8_t)(TONE_MAGIC >> 24) && b[at + 4] == NINST) {
-            const uint8_t *t = b + at;
+        if (!r && n >= at + TONE_HEAD && b[at] == (uint8_t)TONE_MAGIC && b[at + 1] == (uint8_t)(TONE_MAGIC >> 8)
+            && b[at + 2] == (uint8_t)(TONE_MAGIC >> 16) && b[at + 3] == (uint8_t)(TONE_MAGIC >> 24) && b[at + 4] <= NINST
+            && n >= at + TONE_HEAD + b[at + 4] * ((uint32_t)sizeof(InstParams) + NALGO * 4u)) {
+            const uint8_t *t = b + at;       /* (0.03 kept sixteen: those after them stay as they are) */
+            uint32_t ni = t[4];
             if (songs_on)                        /* (left already for another instrument: that one stays) */
                 st.inst = t[5] < NINST ? t[5] : 0;
             st.octave = (int8_t)iclamp((int8_t)t[6], -2, 2);
@@ -574,8 +579,8 @@ SMALL int h1_rec_load(const uint8_t *b, uint32_t n, int slot)
                 st.keys[k] = t[8 + k];
             st.glo[0] = t[12];
             st.glo[1] = t[13];
-            bytes(st.ip, t + TONE_HEAD, NINST * (uint32_t)sizeof(InstParams));
-            bytes(st.knob, t + TONE_HEAD + NINST * sizeof(InstParams), NINST * NALGO * 4u);
+            bytes(st.ip, t + TONE_HEAD, ni * (uint32_t)sizeof(InstParams));
+            bytes(st.knob, t + TONE_HEAD + ni * sizeof(InstParams), ni * NALGO * 4u);
             insts_tidy();
         }
         eng_hold(0);

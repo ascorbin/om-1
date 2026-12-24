@@ -372,7 +372,7 @@ def main():
 
     with open(os.path.join(ROOT, "docs", "SAMPLES.md"), "w") as f:
         f.write("# The recordings in h1\n\n"
-                "TWANG is built on recordings of real instruments. Every one of them is CC0: the people\n"
+                "TWANG and PLUNK are built on recordings of real instruments. Every one of them is CC0: the people\n"
                 "who made them gave them to the public domain, so they can be used in anything, sold or not, with no\n"
                 "credit owed. They are credited here all the same.\n\n"
                 "This file is written by `tools/samples/build.py` from `tools/samples/sources.py`, with\n"
@@ -396,6 +396,8 @@ def main():
             for z in rows:
                 fn = urllib.parse.unquote(z["url"].rsplit("/", 1)[1])
                 f.write(f"| {z['key']:.1f} | [{fn}]({urllib.parse.quote(z['url'], safe=':/')}) | {sources.LIBRARIES[z['lib']]['name']} |\n")
+        import drums
+        f.write(drums.doc())
     print(f"{len(zones)} zones, {len(blob)} bytes")
 
 

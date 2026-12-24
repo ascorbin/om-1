@@ -57,7 +57,7 @@ CLAV = voice([op([99, 40, 26, 72], [99, 86, 0, 0], 99, 1, kvs=2, rs=3),
               op([99, 66, 44, 60], [99, 70, 0, 0], 72, 6, kvs=5, rs=3, bp=48, rd=24)], 3, 5)
 LIST = [('E.PIANO 1', bank[0], 'PIANO 1 (1)'), ('BASS 1', bank[55], 'SYN BASS6 (56)'), ('BRASS 1', bank[64], 'BRASS 1 (65)'),
         ('TUB BELLS', bank[120], 'TUB BELLS (121)'), ('MARIMBA', MARIMBA, ''), ('HARMONICA', HARMONICA, ''),
-        ('CLAV 1', CLAV, ''), ('HARP 1', bank[104], 'TIBET (105)'), ('VOICE 5', bank[83], 'VOICE 5 (84)')]
+        ('CLAV 1', CLAV, ''), ('HARP 1', bank[104], 'TIBET (105)'), ('VOICE 7', bank[91], 'VOICE 7 (92)')]
 if __name__ == '__main__':
     print('''/* OM-1 - ORIG's voices, in the DX7's packed layout (operator 6 first, 17 bytes each; then the pitch envelope,
  * algorithm, feedback, LFO, transpose). Written by tools/orig_voices.py: do not edit.
