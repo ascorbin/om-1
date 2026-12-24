@@ -7,7 +7,9 @@
 #include "songs.h"
 
 void fx_init(f32 sr);
-void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm);
+void fx_bus(int inst, f32 *l, f32 *r, const uint8_t fx[4], int fresh);
+void fx_run(f32 *l, f32 *r, f32 echo, int time, f32 space, f32 ewet, f32 bpm);
+f32 fx_wet(int space);
 
 f32 sin_tab[SIN_N + 1];
 H1State st;
@@ -37,7 +39,7 @@ static const f32 algo_gain[NINST][NALGO] = {           /* (0: an algorithm the i
     /* INK    */ {1.122f, 0.750f, 1.000f, 1.000f, 1.000f, 1.000f, 1.000f, 0.841f, 0.000f},
     /* TURBO  */ {1.189f, 1.000f, 1.000f, 1.189f, 1.585f, 1.000f, 1.259f, 1.000f, 0.000f},
     /* TILT   */ {0.750f, 0.668f, 0.750f, 0.750f, 1.059f, 1.000f, 1.189f, 0.447f, 0.000f},
-    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 0.720f},
+    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 1.200f},
     /* ACID   */ {1.558f, 1.538f, 1.670f, 1.046f, 1.559f, 1.620f, 3.207f, 1.661f, 0.000f},
     /* PLUNK  */ {1.000f, 1.189f, 1.000f, 1.122f, 1.000f, 0.891f, 1.334f, 1.122f, 0.000f},
 };
@@ -2033,6 +2035,56 @@ static APART void stem_map(void)
             stem_of[i] = NSTEM - 1;
 }
 
+/* ECHO and SPACE are one each, and every instrument sends into them at its own amounts (fx.c). How long they ring is
+ * the most any of the instruments heard asks for: those of the layers while they play, and those that sounded in the
+ * last seconds. ECHO's TIME is that of the first layer that has an echo while a recording plays, and otherwise of the
+ * instrument in hand (turning TIME sets it for all that is recorded: ui.c). So nothing of it turns on which instrument
+ * is in hand while a song plays. */
+#define FX_HOLD 5512u                            /* 4 s */
+static uint32_t fx_at[NINST];
+static uint16_t fx_heard[NINST];
+static int fx_time = 3;
+static void fx_mix(f32 *L, f32 *R, f32 bpm)
+{
+    static f32 echo, space, ewet;
+    uint32_t src = 0;
+    f32 e = 0.0f, sp = 0.0f, ws = 0.0f, xs = 0.0f;
+    int i, l, going = layers() && (step_playing || loop_going()), t = -1;
+    if (going || (layers() && !fx_heard[cur_i])) /* (and while nothing is played: the echo stands ready for the song) */
+        for (l = 0; l < NLAYER; l++)
+            if (part_ok(st.layer[l].part)) {
+                i = PART_INST(st.layer[l].part);
+                if (going)
+                    src |= 1u << i;
+                if (t < 0 && st.ip[i].fx[0])
+                    t = st.ip[i].fx[1];
+            }
+    if (t < 0 && st.ip[cur_i].fx[0])
+        t = st.ip[cur_i].fx[1];
+    if (t >= 0)
+        fx_time = t;
+    for (i = 0; i < NINST; i++) {
+        if (fx_heard[i])
+            fx_heard[i]--;
+        if (fx_heard[i] || src >> i & 1u) {
+            const uint8_t *fx = intro_sound && i == INST_ACID ? insts[i]->def.fx : st.ip[i].fx;
+            f32 x = (f32)fx[0] * 0.01f;
+            e = maxf(e, x);
+            sp = maxf(sp, (f32)fx[2] * 0.01f);
+            ws += x * fx_wet(fx[2]);
+            xs += x;
+            src |= 1u << i;
+        }
+    }
+    if (src) {                                   /* (nothing heard: what still rings, rings on as it was) */
+        echo = e;
+        space = sp;
+        if (xs > 0.0f)
+            ewet = ws / xs;
+    }
+    fx_run(L, R, echo, fx_time, space, ewet, bpm);
+}
+
 static volatile uint32_t quiet_n, novoice_n;     /* control blocks in a row: the output silent, no voice sounding */
 static int hushed;
 static void block(f32 *L, f32 *R)
@@ -2289,16 +2341,21 @@ static void block(f32 *L, f32 *R)
                     g += dg;
                 }
             }
-            for (n = 0; n < CTRL; n++) {
-                L[n] += bl[n];
-                R[n] += br[n];
-            }
-            if (stem_on) {                       /* and into its stem (USB audio) */
+            if (stem_on) {                       /* into its stem (USB audio), dry */
                 f32 *sl = stem_b[stem_w][stem_of[inst]][0], *sr = stem_b[stem_w][stem_of[inst]][1];
                 for (n = 0; n < CTRL; n++) {
                     sl[n] += bl[n];
                     sr[n] += br[n];
                 }
+            }
+            /* its own effects (0.07), and into the mix */
+            if (imask >> inst & 1u)
+                fx_heard[inst] = FX_HOLD;
+            fx_bus(inst, bl, br, intro_sound && inst == INST_ACID ? insts[inst]->def.fx : st.ip[inst].fx, blkno - fx_at[inst] > 1u);
+            fx_at[inst] = blkno;
+            for (n = 0; n < CTRL; n++) {
+                L[n] += bl[n];
+                R[n] += br[n];
             }
         }
     }
@@ -2332,7 +2389,7 @@ static void block(f32 *L, f32 *R)
         level_out = lv;
     }
 
-    fx_block(L, R, &st.ip[cur_i], bpm);
+    fx_mix(L, R, bpm);
 
     if (cue_p)
         cue_block(L, R);

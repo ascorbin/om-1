@@ -15,12 +15,23 @@ OM-1 is made from [h1](https://github.com/jakehandy/h1) 0.4.0 by Jake Handy, wit
 
 ---
 
-## OM-1 v0.06 (deutsch)
+## OM-1 v0.07 (deutsch)
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**v0.06 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.07
+
+- **Jedes Instrument behält seine eigenen Effekte.** Bisher galten für alles die Effekte des Instruments in der Hand; ein
+  Song klang deshalb anders, je nachdem, welches Instrument gewählt war. Jetzt hat jedes sein eigenes ECHO, SPACE und TONE,
+  auch in Songs, und jeder Song bringt sie mit. Es gibt nur ein Echo, darum gilt TIME für alle aufgenommenen Instrumente.
+- **Eine leere Song-Kassette** stellt alles auf Anfang: Klänge, Knöpfe, Effekte, ENV, LFO, ARP, Tempo, Tonart, BARS.
+- **ALL RESET** (SAVE vier Sekunden) setzt auch die PLAY-Seite zurück (FX EACH, KEY VEL 127, TRANSP 0). MAX VOL und die
+  Aufnahmen bleiben.
+- **KEY VEL steht jetzt auf 127**: alle Tasten gleich laut. Den Anschlag schaltet TOUCH auf der PLAY-Seite wieder ein.
+- **ORIG: VOICE 5** (FM-1-Werksbank, Platz 84) statt VOICE 4. Alle ORIG-Bilder sitzen etwas höher.
 
 ## Neu in v0.06: Aufnahmen gehen nicht mehr verloren
 
@@ -77,7 +88,7 @@ Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Cha
 
   Aufnehmen: in SONGS den Platz wählen, dann zu einem Instrument drehen und wie gewohnt aufnehmen. Beim Wechseln hält
   die Musik kurz an, weil der Speicher nur in Stille beschrieben wird.
-- **ORIG:** ein neunter Klang (jetzt VOICE 4).
+- **ORIG:** ein neunter Klang (jetzt VOICE 5).
 - **Neue Animationen** in 3D: neun für ORIG (jeder Klang baut den FM-1 anders um), acht für ACID (Zitrone mit
   Eiswürfeln, Sternen, Strahlen, Kugeln ...). Bei jeder Note bricht das Bild per Datamosh.
 - **BARD ist entfernt** (PLUNK war es nur in v0.03). Aufnahmen mit BARD spielen weiter, jetzt mit TWANG.
@@ -112,7 +123,7 @@ Einstellungen beginnen dort neu.
 ## Neu in v0.01
 
 - **Velocity von den Tasten**, auch über USB-MIDI und in Loop und Step-Sequencer.
-- **PLAY-Seite, KNOB 3 (KEY VEL):** SOFT, TOUCH (Standard), HARD oder ein fester Wert von 127 bis 32. Zur PLAY-Seite:
+- **PLAY-Seite, KNOB 3 (KEY VEL):** SOFT, TOUCH, HARD oder ein fester Wert von 127 bis 32. Zur PLAY-Seite:
   SEQ drücken, dann SELECT drei Schritte weiter.
 - **Intro:** vier Sekunden mit einer kleinen Tonfolge.
 - Eigene Kennung `FM-1_1513` (ob sie frei ist, vor einer Veröffentlichung auf thefirmwarehub.com prüfen).

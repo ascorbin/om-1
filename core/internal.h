@@ -188,6 +188,7 @@ typedef struct H1State {
 /* the four home knobs of an instrument's algorithm, and of the algorithm it is on */
 #define KNOBS(inst, algo) (st.knob[inst][(uint32_t)(algo) < NALGO ? (uint32_t)(algo) : 0u])
 #define KNOBS_NOW(inst) KNOBS(inst, st.ip[inst].algo)
+void settings_default(void);                     /* h1.c: every instrument, the keys and the tempo as new */
 void knobs_default(int inst, int algo);          /* h1.c: one algorithm's knobs as new; algo < 0: all of the instrument's */
 
 /* an instrument's own volume, 0..100 (EDIT held, and SELECT): what the mix takes of it, beside MASTER */
@@ -291,12 +292,12 @@ enum { OPT_CHAN, OPT_BEND, OPT_WHEEL, OPT_PEDAL, OPT_ANIM, OPT_EGGS, OPT_SCREEN,
        OPT_FX, OPT_MAXVOL, OPT_KEYVEL, OPT_TRANS, NOPT };   /* (0.4.0: the PLAY page, from OPT_FX; LEDS 2 = SCALE) */
 #define TRANS_MID 12             /* OPT_TRANS: semitones + 12 (12: none) */
 extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys play at; 0: as they are struck */
-/* OM-1: KEY VEL starts on TOUCH. Saved so that h1's states still read: its 0 (127, never set) is TOUCH now, its
- * 1..6 are what they were, and 127, SOFT and HARD are 7, 8 and 9 (h1.c, opt_pack). */
+/* OM-1: KEY VEL starts on 127, as h1's (0.07; TOUCH until 0.06, whose 0 meant that). Saved as h1 does, 0..6, and
+ * SOFT, HARD and TOUCH are 8, 9 and 10 (7 was 127 until 0.06: h1.c, opt_pack). */
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.06"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.07"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INST_ACID 15             /* its place in insts[] */
 #define INTRO_PART PART(INST_ACID, 7)   /* BUBBLE */

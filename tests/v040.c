@@ -117,7 +117,7 @@ int main(void)
     h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_SELECT, 1);
     CHECK(h1_page() == PG_PLAY, "SELECT from SEQ, three on: PLAY");
-    CHECK(!opt[OPT_FX] && !opt[OPT_MAXVOL] && opt[OPT_KEYVEL] == KV_TOUCH && opt[OPT_TRANS] == TRANS_MID,
+    CHECK(!opt[OPT_FX] && !opt[OPT_MAXVOL] && opt[OPT_KEYVEL] == KV_127 && opt[OPT_TRANS] == TRANS_MID,
           "every PLAY setting as before until set");
     st.ip[h1_instrument()].fx[0] = 37;
     h1_encoder(H1_ENC_K1, 1);
@@ -127,7 +127,7 @@ int main(void)
     CHECK(h1_volume_cap() == 500, "MAX VOL 50%");
     {
         int k;
-        for (k = 0; k < KV_64 - KV_TOUCH; k++) { h1_encoder(H1_ENC_K3, 1); go(150); }
+        for (k = 0; k < KV_64 - KV_127; k++) { h1_encoder(H1_ENC_K3, 1); go(150); }
         for (k = 0; k < 3; k++) { h1_encoder(H1_ENC_K4, 1); go(150); }
     }
     CHECK(opt[OPT_TRANS] == TRANS_MID + 3, "TRANSP +3");
@@ -142,7 +142,7 @@ int main(void)
               "all four saved in the state's spare bytes");
         st.rsv[2] = st.rsv[3] = 0;               /* a 0.3.x state */
         opt_unpack();
-        CHECK(!opt[OPT_MAXVOL] && opt[OPT_KEYVEL] == KV_TOUCH && opt[OPT_TRANS] == TRANS_MID, "an older state: as before, the keys on TOUCH");
+        CHECK(!opt[OPT_MAXVOL] && opt[OPT_KEYVEL] == KV_127 && opt[OPT_TRANS] == TRANS_MID, "an older state: as before, the keys on 127");
         for (v = 0; v < NKV; v++) {
             opt[OPT_KEYVEL] = (uint8_t)v;
             opt_pack();
@@ -152,6 +152,9 @@ int main(void)
         st.rsv[2] = 4u << 4;                     /* (h1 0.4.0's KEY VEL 64) */
         opt_unpack();
         CHECK(opt[OPT_KEYVEL] == KV_64, "h1's own KEY VEL 64 reads as 64");
+        st.rsv[2] = 7u << 4;                     /* (OM-1 0.06's 127) */
+        opt_unpack();
+        CHECK(opt[OPT_KEYVEL] == KV_127, "0.06's 127 reads as 127");
         memcpy(st.rsv, keep, 4);
         opt_unpack();
     }

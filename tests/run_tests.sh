@@ -91,6 +91,10 @@ ASAN_OPTIONS=detect_leaks=0 build/om2
 ASAN_OPTIONS=detect_leaks=0 build/h1songmode
 # g_line against a distance worked out in floats at every pixel: never more than one ink level off
 
+# every instrument's own effects, ALL RESET, a new cassette (OM-1 0.07)
+"${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/fxsong.c -o build/fxsong -lm
+ASAN_OPTIONS=detect_leaks=0 build/fxsong
 # SONGS: eight recordings, put away and brought back; and a state of 0.02 (OM-1 0.03)
 "${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/songs.c -o build/songs -lm

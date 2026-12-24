@@ -9,7 +9,13 @@
 #include "../core/internal.h"
 
 void fx_init(f32 sr);
-void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm);
+void fx_bus(int inst, f32 *l, f32 *r, const uint8_t fx[4], int fresh);
+void fx_run(f32 *l, f32 *r, f32 echo, int time, f32 space, f32 ewet, f32 bpm);
+static void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
+{
+    fx_bus(0, l, r, ip->fx, 0);
+    fx_run(l, r, (f32)ip->fx[0] * 0.01f, ip->fx[1], (f32)ip->fx[2] * 0.01f, 0.0f, bpm);
+}
 
 #define HEAR (44100 / CTRL)                      /* one second of blocks */
 static f32 take[2][HEAR * CTRL];

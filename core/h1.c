@@ -20,6 +20,22 @@ static void inst_default(int i)
     st.ink[i][2] = insts[i]->ink[2];
 }
 
+/* Every instrument as it came: its algorithm, its knobs, FX, ENV, LFO, ARP and volume; and the keys and the tempo.
+ * For a new song (h1_rec_load) and ALL RESET (ui.c). What is recorded is left alone. */
+SMALL void settings_default(void)
+{
+    int i;
+    for (i = 0; i < NINST; i++) {
+        st.ip[i] = insts[i]->def;
+        knobs_default(i, -1);
+    }
+    for (i = 0; i < 4; i++)
+        st.keys[i] = 0;
+    st.glo[0] = 112;
+    st.glo[1] = 0;
+    st.octave = 0;
+}
+
 static void defaults(void)
 {
     int i;
@@ -43,8 +59,8 @@ static void defaults(void)
 uint8_t opt[NOPT];
 static const uint8_t OPT_MAX[NOPT] = {16, 2, 1, 1, 1, 1, 2, 2, 1, 8, NKV - 1, 24};
 const uint8_t KEYVEL[NKV] = {0, 0, 0, 127, 112, 96, 80, 64, 48, 32};
-static const uint8_t KV_LOAD[NKV] = {KV_TOUCH, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, KV_127, KV_SOFT, KV_HARD};
-static const uint8_t KV_SAVE[NKV] = {8, 0, 9, 7, 1, 2, 3, 4, 5, 6};   /* (the other way) */
+static const uint8_t KV_LOAD[NKV + 1] = {KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, KV_127, KV_SOFT, KV_HARD, KV_TOUCH};
+static const uint8_t KV_SAVE[NKV] = {8, 10, 9, 0, 1, 2, 3, 4, 5, 6};   /* (the other way) */
 
 /* rsv[0]: the channel (0 all, 1..16), PEDAL << 5, WHEEL << 6, LEDS << 7. rsv[1]: BEND, ANIM << 2, EGGS << 3,
  * SCREEN << 4, FX << 6, LEDS' SCALE << 7 (0.4.0). rsv[2]: MAXVOL, KEYVEL << 4. rsv[3]: TRANS + 4 (0.4.0; never
@@ -67,7 +83,7 @@ SMALL void opt_unpack(void)
     if (st.rsv[1] >> 7)
         opt[OPT_LEDS] = 2;
     opt[OPT_MAXVOL] = st.rsv[2] & 15u;
-    opt[OPT_KEYVEL] = (st.rsv[2] >> 4) < NKV ? KV_LOAD[st.rsv[2] >> 4] : KV_TOUCH;
+    opt[OPT_KEYVEL] = (st.rsv[2] >> 4) <= NKV ? KV_LOAD[st.rsv[2] >> 4] : KV_127;
     opt[OPT_TRANS] = st.rsv[3] ? (uint8_t)((st.rsv[3] & 31u) - 4u) : TRANS_MID;
     for (i = 0; i < NOPT; i++)
         if (opt[i] > OPT_MAX[i])
@@ -80,7 +96,7 @@ SMALL void opt_pack(void)
     st.rsv[0] = (uint8_t)(opt[OPT_CHAN] | opt[OPT_PEDAL] << 5 | opt[OPT_WHEEL] << 6 | (opt[OPT_LEDS] == 1) << 7);
     st.rsv[1] = (uint8_t)(opt[OPT_BEND] | opt[OPT_ANIM] << 2 | opt[OPT_EGGS] << 3 | opt[OPT_SCREEN] << 4
                           | opt[OPT_FX] << 6 | (opt[OPT_LEDS] == 2) << 7);
-    st.rsv[2] = (uint8_t)(opt[OPT_MAXVOL] | KV_SAVE[opt[OPT_KEYVEL] < NKV ? opt[OPT_KEYVEL] : KV_TOUCH] << 4);
+    st.rsv[2] = (uint8_t)(opt[OPT_MAXVOL] | KV_SAVE[opt[OPT_KEYVEL] < NKV ? opt[OPT_KEYVEL] : KV_127] << 4);
     st.rsv[3] = (uint8_t)(opt[OPT_TRANS] + 4u);  /* (4..28: never 0, so 0 is an older state's "none") */
 }
 
@@ -561,9 +577,13 @@ SMALL int h1_rec_load(const uint8_t *b, uint32_t n, int slot)
 {
     uint32_t at, k;
     int r = 0, was = st.inst;
-    if (!b)
+    if (!b) {                                    /* a new cassette: nothing on it, and everything as it came (0.07) */
         song_blank();
-    else {
+        settings_default();
+        st.seq[1] = st.seq[3] = st.seq[4] = 1;   /* (2 bars, 1/16, 1/16, 4/4) */
+        st.seq[2] = 0;
+        eng_post(EV_UNLATCH, 0);
+    } else {
         eng_hold(1);
         r = h1_loop_load(b, n);
         at = 12u + 8u * ((uint32_t)b[6] | (uint32_t)b[7] << 8) + SONG_N;

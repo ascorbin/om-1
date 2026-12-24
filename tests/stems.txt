@@ -1,6 +1,44 @@
 # Stems (USB audio's channels 3..10): three layers on three instruments, then a fourth played over them by hand;
 # tools/h1_stems.py checks that each is on its own pair and that the stems add up to the master
 wait 600
+# ECHO and SPACE off, for every instrument (each has its own since 0.07): only the master has them, and here it is compared
+tap FX
+turn K1 -20
+wait 40
+turn K1 -20
+wait 40
+turn K1 -20
+wait 40
+turn K1 -20
+wait 40
+turn K1 -20
+wait 40
+turn K1 -20
+wait 40
+turn K3 -20
+wait 40
+turn K3 -20
+wait 40
+turn K3 -20
+wait 40
+turn K3 -20
+wait 40
+turn K3 -20
+wait 40
+turn K3 -20
+wait 40
+shot stems_fx.png
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn K1 1
+wait 200
+tap HOME
+wait 100
 tap REC
 wait 100
 key 12 down

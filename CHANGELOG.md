@@ -1,5 +1,11 @@
 # Changelog
 
+## OM-1 0.07
+
+Every instrument has its own TONE and its own amounts of ECHO and SPACE, whichever is in hand; there is one echo, and TIME is
+set for every recorded instrument at once. An empty song comes up with every setting as new. ALL RESET takes the PLAY page
+with it, but for MAX VOL. KEY VEL starts on 127. ORIG's ninth voice is the bank's VOICE 5; its pictures sit a little higher.
+
 ## OM-1 0.06
 
 What is recorded stays. The loop and the steps run together on one bar, whichever is showing, and changing between them does

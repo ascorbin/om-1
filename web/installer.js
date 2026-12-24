@@ -4,7 +4,7 @@
 // OM-1's installer: fm1-base's web/installer.html (commit 548a2b0), in German, the package read from a ZIP, without
 // m-bootloader, resources and the crash report. build.py puts fm1ports.js, fm1pkg.js and fm1ota.js in front of it.
 const $ = (id) => document.getElementById("om1-" + id);
-const PRODUCT = "FM-1_151300", VERSION = "0.06", SHA = "{{SHA}}";
+const PRODUCT = "FM-1_151300", VERSION = "0.07", SHA = "{{SHA}}";
 const T = {
   nomidi: "Dieser Browser kann nicht installieren. Öffne die Seite am Computer in Chrome oder Edge.",
   loadfail: "Die Firmware ließ sich nicht laden. Lade die Seite neu. ",
@@ -61,6 +61,19 @@ async function unzip(b) {
   const s = new Blob([part]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
+
+/* how often OM-1 was installed from this page: the site counts, and is told nothing but "one more" */
+const COUNT = "/wp-json/om1/v1/installs";
+async function count(one) {
+  try {
+    const r = await fetch(COUNT, { method: one ? "POST" : "GET", cache: "no-store" });
+    const n = (await r.json()).n;
+    if (!r.ok || !(n > 0)) return;
+    $("count").textContent = n === 1 ? "OM-1 wurde von hier aus 1 Mal installiert." : `OM-1 wurde von hier aus ${n.toLocaleString("de-DE")} Mal installiert.`;
+    $("count").hidden = false;
+  } catch (_) { /* no counter, then */ }
+}
+count(false);
 
 let image = null, stock = null, writing = false;
 $("bakok").addEventListener("change", () => { $("confirmgo").disabled = !$("bakok").checked; });
@@ -164,7 +177,12 @@ async function run(img, product, isStock, sha256) {
   $("bar").value = 0;
   $("go").disabled = $("stockgo").disabled = true;
   let up = null;
-  const good = () => { $("bar").value = 100; sayK(isStock ? "stockdone" : "done"); };
+  let counted = false;
+  const good = () => {
+    $("bar").value = 100;
+    sayK(isStock ? "stockdone" : "done");
+    if (!isStock && !counted) { counted = true; count(true); }
+  };
   try {
     up = updater(midi, log);
     /* progress: the bytes the device reads, against what it reads for this package (fm1-base's installer) */

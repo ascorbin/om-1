@@ -997,16 +997,15 @@ static APART void holds(void)
     if ((btn_held & (1u << H1_BTN_SAVE)) && btn_fired[H1_BTN_SAVE] == 2 && now - btn_ms[H1_BTN_SAVE] > HOLD_RESET_ALL) {
         int i;                                   /* still held: everything, as it was the first time it was switched on */
         btn_fired[H1_BTN_SAVE] = 3;
-        for (i = 0; i < NINST; i++) {
-            st.ip[i] = insts[i]->def;
-            knobs_default(i, -1);
-        }
-        st.keys[0] = st.keys[1] = st.keys[2] = st.keys[3] = 0;
-        st.glo[0] = 112;
-        st.glo[1] = 0;
+        settings_default();
         st.glo[2] = 50;
         st.glo[3] = 100;
-        st.octave = 0;
+        opt[OPT_FX] = 0;                         /* the PLAY page too (0.07): FX EACH, KEY VEL 127, no transpose. MAX VOL */
+        opt[OPT_KEYVEL] = KV_127;                /* stays: a cap on the volume is not to come off by a reset */
+        opt[OPT_TRANS] = TRANS_MID;
+        opt_pack();
+        for (i = 0; i < 4; i++)
+            knob_touch[i] = 0.0f;
         st.hud = 0;
         eng_post(EV_UNLATCH, 0);
         toast("ALL RESET", 0, 0, 0, -1);
@@ -1106,6 +1105,12 @@ static APART void set_param(int i, int v)
         eng_post(EV_UNLATCH, 0);
     if (page == PG_FX && opt[OPT_FX])            /* FX ALL: every instrument's FX the same, so a change of */
         fx_all();                                /* instrument (or a layer of another) keeps the sound's FX */
+    else if (page == PG_FX && i == 1) {          /* there is one ECHO, so one TIME for all that is recorded (synth.c, fx_mix) */
+        int l;
+        for (l = 0; l < NLAYER; l++)
+            if (part_ok(st.layer[l].part))
+                st.ip[PART_INST(st.layer[l].part)].fx[1] = (uint8_t)v;
+    }
     if (page == PG_MIDI || page == PG_SETUP || page == PG_PLAY) {
         opt_pack();
         if (page == PG_PLAY && i == 0 && v)

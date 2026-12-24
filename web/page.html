@@ -57,7 +57,7 @@
 </style>
 <div id="om1" lang="de" data-fw="{{FW}}">
 <div class="om1-top">
-<p class="lead">OM-1 ist eine eigene Firmware für den Synthesizer M-VAVE FM-1: 17 Instrumente mit bewegten Bildern, Tasten mit Anschlag, ein Looper mit Ebenen und acht Songs. Hier lässt sie sich direkt aus dem Browser installieren.</p>
+<p class="lead">OM-1 ist eine eigene Firmware für den Synthesizer M-VAVE FM-1: 17 Instrumente mit bewegten Bildern, ein Looper mit Ebenen und acht Songs. Hier lässt sie sich direkt aus dem Browser installieren.</p>
 <ul class="om1-nav"><li><a href="#om1-inst">Installieren</a></li><li><a href="#om1-anl">Anleitung</a></li><li><a href="#om1-taste">Alle Tasten</a></li><li><a href="#om1-zur">Zurück zum Original</a></li><li><a href="#om1-dl">Downloads und Lizenzen</a></li></ul>
 <video controls playsinline preload="metadata" poster="{{POSTER}}" src="{{VIDEO}}" aria-label="Video vom Bildschirm des OM-1 mit Ton: Startbild, ORIG, ACID und SONGS"></video>
 </div>
@@ -71,7 +71,7 @@
 <li>Drück „OM-1 installieren“ und erlaube dem Browser den Zugriff auf MIDI-Geräte.</li>
 </ol>
 <div class="om1-box">
-<p><strong>OM-1 v0.06</strong></p>
+<p><strong>OM-1 v0.07</strong></p>
 <p><button type="button" id="om1-go" disabled>OM-1 installieren</button></p>
 <p class="small">Zieh das Kabel nicht ab und schalte den FM-1 nicht aus, bis hier „Fertig“ steht. Das kann einige Minuten dauern.</p>
 <label class="sr" for="om1-bar">Fortschritt</label>
@@ -86,6 +86,7 @@
 </div>
 <pre id="om1-log"></pre>
 </div>
+<p id="om1-count" class="small" hidden></p>
 <p class="small">OM-1 ist ein experimentelles Projekt in einer frühen Version und kann Fehler haben. Die Installation geschieht auf eigene Gefahr und ohne Gewähr. OM-1 hat mit M-VAVE nichts zu tun.</p>
 
 <h3>Wenn etwas hängt</h3>
@@ -109,7 +110,10 @@
 <ul class="om1-inst">{{INST}}</ul>
 
 <h3>Anschlag</h3>
-<p>Die Tasten reagieren darauf, wie fest du spielst. Bei ACID setzt ein harter Anschlag den Akzent. Zum Einstellen drück SEQ, dreh SELECT drei Schritte weiter bis zur Seite PLAY und dreh KNOB 3 (KEY VEL): SOFT, TOUCH, HARD oder ein fester Wert.</p>
+<p>Ab Werk spielen alle Tasten gleich laut. OM-1 kann aber auch darauf reagieren, wie fest du spielst: Drück SEQ, dreh SELECT drei Schritte weiter bis zur Seite PLAY und dreh KNOB 3 (KEY VEL) auf SOFT, TOUCH oder HARD. Bei ACID setzt ein harter Anschlag dann den Akzent.</p>
+
+<h3>Effekte</h3>
+<p>FX öffnet die Effekte des gewählten Instruments: ECHO, TIME (Zeit des Echos), SPACE (Hall) und TONE. Jedes Instrument behält seine eigenen, auch wenn ein Song läuft. Nur TIME gilt für alle aufgenommenen Instrumente gemeinsam.</p>
 
 <h3>Aufnehmen</h3>
 <ol>
@@ -135,7 +139,7 @@
 <tr><th scope="row">Song kopieren</th><td>EDIT halten und die weiße Taste eines leeren Platzes drücken</td></tr>
 <tr><th scope="row">Song löschen</th><td>REC halten, dann REC antippen</td></tr>
 </table>
-<p>Zum Aufnehmen wählst du in SONGS einen Platz, gehst zurück zum Instrument und spielst los. Beim Wechseln sichert OM-1 den Song von selbst, die Musik hält dabei kurz an.</p>
+<p>Zum Aufnehmen wählst du in SONGS einen Platz, gehst zurück zum Instrument und spielst los. Beim Wechseln sichert OM-1 den Song von selbst, die Musik hält dabei kurz an. Ein leerer Platz stellt alle Klänge und Effekte auf Anfang.</p>
 
 <h3>Am Computer</h3>
 <p>Über USB erscheint OM-1 als MIDI-Gerät und als Audio-Eingang mit zehn Kanälen: 1 und 2 sind der ganze Mix, 3 bis 10 einzelne Instrumente ohne Effekte. So lässt sich alles direkt in eine Musiksoftware aufnehmen. Hältst du OCT − und OCT + eine Sekunde lang, kannst du stattdessen ein USB-MIDI-Keyboard anschließen. Es braucht eine eigene Stromversorgung.</p>
@@ -157,7 +161,7 @@
 <tr><th scope="row">REC halten</th><td>Löschen, mit Ankündigung</td></tr>
 <tr><th scope="row">EDIT</th><td>Knopfwerte dauerhaft anzeigen; mit gehaltenem EDIT stellt MASTER die Lautstärke des Instruments ein</td></tr>
 <tr><th scope="row">HOME halten</th><td>SONGS und zurück; zwei Sekunden: alle Töne aus</td></tr>
-<tr><th scope="row">SAVE halten</th><td>Klang zurücksetzen; zwei Sekunden: das Instrument; vier Sekunden: alle Instrumente (Aufnahmen bleiben)</td></tr>
+<tr><th scope="row">SAVE halten</th><td>Klang zurücksetzen; zwei Sekunden: das Instrument; vier Sekunden: alles auf Anfang (Aufnahmen bleiben)</td></tr>
 <tr><th scope="row">OCT − und OCT +</th><td>Zusammen antippen: mittlere Oktave; eine Sekunde halten: USB für ein Keyboard</td></tr>
 </table>
 
@@ -173,8 +177,8 @@
 
 <h2 id="om1-dl">Downloads und Lizenzen</h2>
 <ul>
-<li><a href="{{FW}}">Firmware OM-1 v0.06</a> (ZIP mit der .fwsc-Datei, 0,6 MB)</li>
-<li><a href="{{SRC}}">Quellcode OM-1 v0.06</a> (ZIP, 0,7 MB)</li>
+<li><a href="{{FW}}">Firmware OM-1 v0.07</a> (ZIP mit der .fwsc-Datei, 0,6 MB)</li>
+<li><a href="{{SRC}}">Quellcode OM-1 v0.07</a> (ZIP, 0,7 MB)</li>
 </ul>
 <p class="small">OM-1 von Owi Mahn baut auf <a href="https://github.com/jakehandy/h1" target="_blank" rel="noopener">h1</a> von Jake Handy auf (MIT). Darin stecken <a href="https://github.com/charlesvestal/fm1-base" target="_blank" rel="noopener">fm1-base</a> mit der Anschlagserkennung aus <a href="https://github.com/charlesvestal/fm1-ctl" target="_blank" rel="noopener">CTL-1</a> von Charles Vestal und <a href="https://github.com/hugelton/felucca-bsp" target="_blank" rel="noopener">felucca-bsp</a> von Leo Kuroshita, Hügelton Instruments (beide MPL-2.0). Klänge von ORIG stammen teils aus M-VAVEs <a href="https://github.com/m-vave/fm1_open" target="_blank" rel="noopener">fm1_open</a>, Hüllkurven und Algorithmen folgen msfa und Dexed (Apache-2.0). Der Installer auf dieser Seite ist eine deutsche Fassung des Installers aus fm1-base (MPL-2.0); sein Quelltext liegt im Quellcode-ZIP. M-VAVE und FM-1 sind Marken ihrer Inhaber.</p>
 

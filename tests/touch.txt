@@ -14,6 +14,27 @@ wait 700
 wavstop
 shot after.png
 wait 800
+# KEY VEL starts on 127 (0.07): a soft key plays at full
+out
+key 0 down 20
+wait 60
+expect_vel 127 127
+key 0 up
+wait 300
+# the PLAY page (SEQ, and SELECT three on): KNOB 3 back to TOUCH
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn K3 -1
+wait 200
+turn K3 -1
+wait 200
+tap HOME
+wait 300
 # a key struck softly, then hard (0 = F3: MIDI note 53, 0x35)
 out
 key 0 down 20
@@ -34,7 +55,7 @@ wait 60
 expect_vel 50 70
 key 22 up
 wait 300
-expect_ons 3
+expect_ons 4
 # every key plays once, at its own velocity
 key 1 down 30
 wait 60
