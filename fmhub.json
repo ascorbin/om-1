@@ -11,5 +11,6 @@
   "sounds": "licensed: M-VAVE fm1_open factory voices, Apache-2.0, and CC0 recordings from Karoryfer Samples, Versilian VCSL, sfzinstruments and Discord SFZ GM Bank, credited in docs/SAMPLES.md",
   "devices": [
     "m-vave-fm-1"
-  ]
+  ],
+  "verify": "hub-1e8d39aa"
 }
