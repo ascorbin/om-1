@@ -42,7 +42,7 @@ void *memmove(void *d, const void *s, size_t_ n)
 #define H1_RELEASE "dev"
 #endif
 #ifndef H1_SOURCE_URL
-#define H1_SOURCE_URL "https://github.com/jakehandy/h1"
+#define H1_SOURCE_URL "https://github.com/ascorbin/om-1"
 #endif
 
 /* ---- the ABI's two structs, laid out as fm1core.h (ABI 6) lays them out ---------------------- */
@@ -367,7 +367,7 @@ static void put_str(char *buf, uint32_t n, const char *s)
     while (s[i] && i + 1 < n) { buf[i] = s[i]; i++; }
     buf[i] = 0;
 }
-static void c_ui_info(char *buf, uint32_t n) { put_str(buf, n, booted ? h1_instrument_name(h1_instrument()) : "h1"); }
+static void c_ui_info(char *buf, uint32_t n) { put_str(buf, n, booted ? h1_instrument_name(h1_instrument()) : "OM-1"); }
 static void c_shutdown(void)
 {
     if (booted && h1_state_dirty()) state_out();
@@ -376,12 +376,12 @@ static void c_shutdown(void)
 static int c_halted(void) { return 0; }
 
 static const core_t core = {
-    ABI, "h1", "h1", H1_RELEASE, H1_SOURCE_URL, "h1", "MIT", 0, FLASH_SIZE,
+    ABI, "om1", "OM-1", H1_RELEASE, H1_SOURCE_URL, "om1", "MIT", 0, FLASH_SIZE,
     {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"},
     0, 0, &panel, &KEYMAP[0][0],
     c_options, c_boot_options, c_init, c_tick, c_frame, c_idle, c_audio, c_midi_in, c_midi_out_take, c_dump,
     c_stats, c_ui_info, c_shutdown, c_halted, c_flash_stage, c_flash, c_flash_dirty, c_flash_sync, 0, 0,
-    "h1 by Jake Handy.",
+    "OM-1 by Owi Mahn, made from h1 by Jake Handy.",
 };
 
 /* ---- the format's exports ------------------------------------------------------------------- */
