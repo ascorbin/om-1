@@ -114,6 +114,20 @@ int main(void)
     h1_encoder(H1_ENC_PRESET, NINST);
     CHECK(h1_songs(), "and all the way round");
 
+    /* ---- HOME held ---- */
+    h1_control_set(H1_ENC_PRESET, 7);
+    h1_button(H1_BTN_ENV, 1); go(40); h1_button(H1_BTN_ENV, 0); go(40);
+    h1_button(H1_BTN_HOME, 1); go(900);
+    CHECK(h1_songs() && h1_page() == 0, "HOME held is SONGS, from a page too");
+    h1_button(H1_BTN_HOME, 0); go(100);
+    CHECK(h1_songs(), "and let go it stays");
+    h1_button(H1_BTN_HOME, 1); go(900); h1_button(H1_BTN_HOME, 0); go(100);
+    CHECK(!h1_songs() && h1_instrument() == 7, "held again: the instrument that was in hand");
+    h1_midi(0x90, 60, 100); go(100);
+    CHECK(h1_voices_active() == 1, "a note hangs");
+    h1_button(H1_BTN_HOME, 1); go(2200); h1_button(H1_BTN_HOME, 0); go(3000);
+    CHECK(h1_voices_active() == 0, "HOME held two seconds lets it go");
+
     /* ---- two songs ---- */
     h1_control_set(H1_ENC_PRESET, 4);
     h1_encoder(H1_ENC_ALGO, 3);

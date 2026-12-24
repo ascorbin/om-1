@@ -15,6 +15,8 @@ Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Cha
 - **REC reagiert beim Drücken**, nicht erst beim Loslassen. Ein fester Druck ab 0,7 Sekunden galt bisher als "halten":
   die Aufnahme startete oder stoppte dann nicht. Eine laufende Aufnahme endet jetzt sofort und wird durch langes Drücken
   nicht mehr gelöscht. REC kurz nach dem selbsttätigen Ende einer Aufnahme startet keine neue mehr.
+- **HOME lang drücken** springt zu SONGS, noch einmal lang drücken zurück zum Instrument. HUSH (alle Töne aus) kommt jetzt nach
+  zwei Sekunden Halten.
 - **SELECT bei aktivem REC im STEP-Modus:** geht immer durch die Steps, auf jeder Seite, in SONGS und auch bei laufendem
   Pattern (dann schreiben die Tasten weiter auf den gerade klingenden Step). Seiten wechselt man solange mit ihren Tasten.
 - **Metronom:** läuft nur, wenn der Sequencer läuft oder eine Aufnahme scharf ist, auch bei CLICK ON. CLICK REC klickt jetzt
@@ -323,7 +325,7 @@ to a DAW. Hold both again to go back. It's never kept, so the FM-1 always starts
 | hold REC | Clear the loop or the pattern. With LAYERS on: clear what was recorded on the instrument in hand. Keep holding to three seconds and the screen asks `TAP REC: CLEAR ALL`: tap REC within three seconds to clear everything, or any other button to keep it |
 | hold PLAY | With LAYERS on: the layer view. The white keys are the layers: tap one to mute it, hold one to solo it, hold one and turn SELECT for its volume, hold one and press REC to clear it. A quick tap of PLAY still stops and starts |
 | hold PLAY, press OCT+ / OCT- / EDIT | SONG: OCT+ makes a part of the layers heard now (up to 16), OCT- takes the last part off, EDIT turns the song on and off. On, the loop plays one part a pass, in order, round and round |
-| hold HOME | Silence everything |
+| hold HOME | SONGS, and again back to the instrument. Held two seconds: silence everything |
 | hold OCT − and OCT + | USB host for a keyboard, or back to the computer (a tap of both is the middle octave) |
 | hold SAVE | Reset the algorithm in hand: its four knobs go back to how they came (everything else saves by itself) |
 | hold SAVE for two seconds | Reset this instrument: every algorithm's knobs, and its FX, ENV, LFO and ARP pages |

@@ -21,6 +21,7 @@
  *              alone)
  *   PLAY REC   the sequencer. Loop: REC arms a take, or overdubs while it plays. Step: REC is
  *              step-write. REC held clears.
+ *   HOME held  SONGS, or from there back to the instrument; held two seconds, every note let go (HUSH)
  *   OCT- OCT+  octave; both, back to the middle
  */
 #include "internal.h"
@@ -882,6 +883,7 @@ SMALL void h1_button(int btn, int down)
 }
 
 /* how long SAVE is held for each reset, in milliseconds */
+#define HOLD_HUSH 2000u                          /* HOME held this long lets every note go */
 #define HOLD_RESET_ALGO 900u
 #define HOLD_RESET_INST 2200u
 #define HOLD_RESET_ALL 4000u
@@ -1008,7 +1010,14 @@ static APART void holds(void)
         mark_dirty();
     }
     if ((btn_held & (1u << H1_BTN_HOME)) && !btn_fired[H1_BTN_HOME] && now - btn_ms[H1_BTN_HOME] > 700u) {
-        btn_fired[H1_BTN_HOME] = 1;
+        btn_fired[H1_BTN_HOME] = 1;              /* held: SONGS, and from there back to the instrument in hand */
+        if (songs_on)
+            set_instrument(st.inst);
+        else
+            set_songs();
+    }
+    if ((btn_held & (1u << H1_BTN_HOME)) && btn_fired[H1_BTN_HOME] == 1 && now - btn_ms[H1_BTN_HOME] > HOLD_HUSH) {
+        btn_fired[H1_BTN_HOME] = 2;              /* held on: every note let go */
         eng_post(EV_PANIC, 0);
         toast("HUSH", 0, 0, 0, -1);
     }

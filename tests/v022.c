@@ -327,7 +327,7 @@ int main(void)
     CHECK(mo_count(0xB0, 123) == 0, "a CC 123 that came in is not sent back");
     nmo = 0;
     h1_button(H1_BTN_HOME, 1);                   /* HOME held: HUSH, and the computer is told */
-    go(1000);
+    go(2300);
     h1_button(H1_BTN_HOME, 0);
     go(100);
     CHECK(mo_count(0xB0, 123) == 1, "HUSH sends CC 123");
