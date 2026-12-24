@@ -1,5 +1,10 @@
 # Changelog
 
+## OM-1 0.071
+
+ORIG's voices have their vibrato at the DX7's speed and after its delay: a formula had it about six times too slow. ORIG starts dry: CHORUS, ECHO and SPACE at 0. KEYS' root and scale leave BONK, TILT and
+PLUNK alone, whose keys are a drum each.
+
 ## OM-1 0.07
 
 Every instrument has its own TONE and its own amounts of ECHO and SPACE, whichever is in hand; there is one echo, and TIME is

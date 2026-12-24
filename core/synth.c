@@ -152,6 +152,8 @@ int scale_snap(int note)
 {
     uint32_t mask = SCALE_MASK[st.keys[1] < 8 ? st.keys[1] : 0];
     int root = st.keys[0] % 12, i;
+    if (DRUM_KEYS(st.inst))
+        return note;
     for (i = 0; i < 12; i++) {
         int pc = ((note - i - root) % 12 + 12) % 12;
         if (mask & (1u << pc))

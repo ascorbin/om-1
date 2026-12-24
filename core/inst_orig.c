@@ -95,7 +95,24 @@ static struct {
     f32 bright, dec, vib, trem, chor, lfo, pmd, amd;
 } G;
 static f32 lfo_ph, cho_ph;
-static f32 lfo_hz(int s) { return s < 1 ? 0.0625f : 0.17f * exp2fx((f32)s * (1.0f / 15.0f)); }   /* (35: a shade under 1, 99: 16) */
+/* the LFO's speed, in hundredths of a hertz (Dexed's table, measured on a DX7). Until 0.07 a formula stood here that was
+ * six times too slow at the usual speeds: VOICE 5's vibrato is 6 Hz. */
+static const uint16_t LFO_HZ[100] = {
+    6, 13, 31, 44, 62, 75, 94, 113, 125, 144, 156, 175, 188, 206, 225, 237, 256, 269, 287, 300,
+    319, 337, 350, 368, 381, 400, 419, 431, 450, 462, 481, 493, 512, 532, 543, 562, 575, 595, 606, 625,
+    643, 656, 675, 687, 705, 725, 738, 756, 769, 788, 799, 818, 837, 850, 869, 881, 899, 912, 930, 950,
+    961, 980, 995, 1012, 1125, 1138, 1256, 1368, 1390, 1509, 1637, 1664, 1787, 1919, 1943, 2083, 2103, 2250, 2400, 2426,
+    2575, 2717, 2758, 2905, 3069, 3119, 3266, 3432, 3467, 3642, 3820, 3855, 4039, 4075, 4263, 4433, 4488, 4677, 4859, 4926};
+static f32 lfo_hz(int s) { return (f32)LFO_HZ[iclamp(s, 0, 99)] * 0.01f; }
+/* and how long a note waits for it, and how long it takes to come in (msfa's), 0..1 at age s */
+static f32 lfo_late(int d, f32 age)
+{
+    int a = 99 - d;
+    if (d <= 0)
+        return 1.0f;
+    a = (16 + (a & 15)) << (1 + (a >> 4));
+    return sat((age - 85.25f / (f32)a) * (f32)imax(a & 0xFF80, 128) * (1.0f / 85.25f));
+}
 
 /* struck or held: which kind of VIBE suits it */
 static const uint8_t HELD[NALGO] = {0, 0, 1, 0, 0, 1, 0, 0, 1};
@@ -110,7 +127,8 @@ static void orig_block(const Blk *b)
     if (absf(x) < 0.011f) G.bright = 0.0f;
     x = b->k[1] * 2.0f - 1.0f;
     G.dec = absf(x) < 0.011f ? 1.0f : exp2fx(-x * 3.0f);
-    lfo_ph = fractf(lfo_ph + (v > 0.01f ? 4.6f + 1.4f * v : lfo_hz(p[112])) * b->step);
+    /* (a voice with a vibrato or tremolo of its own keeps its speed; VIBE brings one to the others) */
+    lfo_ph = fractf(lfo_ph + (v > 0.01f && !p[114] && !p[115] ? 4.6f + 1.4f * v : lfo_hz(p[112])) * b->step);
     G.lfo = tsin(lfo_ph);
     {
         static const uint8_t PMS[8] = {0, 10, 20, 33, 55, 92, 153, 255};
@@ -177,7 +195,7 @@ static void orig_render(Voice *v, const Blk *b, f32 *out, int n)
 {
     DxVoice *d = &dx[v->idx & (NVOICE - 1)];
     const uint8_t *p = ORIG_VOICE[d->voice], *a = ALG[p[V_ALG] & 31];
-    f32 bus[2][CTRL], *dst[3], late = sat((v->age - (f32)p[113] * 0.012f) * 3.0f), f, fbk, alive = 0.0f, tr;
+    f32 bus[2][CTRL], *dst[3], late = lfo_late(p[113], v->age), f, fbk, alive = 0.0f, tr;
     int has = 1, k, i, fb = p[111] & 7;          /* has: which buses hold anything (the output starts cleared) */
 
     dst[0] = out; dst[1] = bus[0]; dst[2] = bus[1];
@@ -704,7 +722,7 @@ const InstDef inst_orig = {
     {176, 180, 186},
     {"BRIGHT", "LENGTH", "VIBE", "CHORUS"},
     {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 5"},
-    {{50, 50, 0, 25}, 0, {0, 50, 100, 72}, {0, 55, 0, 0}, {8, 3, 18, 50}, {0, 3, 1, 60}, {0, 0, 0}},
+    {{50, 50, 0, 0}, 0, {0, 50, 100, 72}, {0, 55, 0, 0}, {0, 3, 0, 50}, {0, 3, 1, 60}, {0, 0, 0}},
     0.1f,
     orig_block, orig_note, orig_render, orig_post, orig_draw,
 };

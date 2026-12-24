@@ -15,12 +15,20 @@ OM-1 is made from [h1](https://github.com/jakehandy/h1) 0.4.0 by Jake Handy, wit
 
 ---
 
-## OM-1 v0.07 (deutsch)
+## OM-1 v0.071 (deutsch)
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
 Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.071
+
+- **ORIG: das Vibrato hat die richtige Geschwindigkeit.** Es lief viel zu langsam (VOICE 5: 1 statt gut 6 Hz) und setzte zu
+  spät ein. Hörbar bei VOICE 5, HARP 1, BRASS 1 und HARMONICA.
+- **ORIG ist ab Werk trocken:** CHORUS, ECHO und SPACE stehen auf 0, die Klänge kommen wie aus der FM-1-Werksbank.
+- **KEYS verstellt keine Schlagzeuge mehr:** Bei BONK, TILT und PLUNK ist jede Taste ein eigener Klang, Grundton und
+  Tonleiter gelten dort nicht.
 
 ## Neu in v0.07
 

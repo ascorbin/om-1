@@ -1935,7 +1935,7 @@ uint32_t h1_key_leds(void)
         int k, n;
         for (m = 0, k = 0; k < H1_NKEYS; k++) {
             n = 53 + k + 12 * st.octave;
-            if (st.keys[1] ? scale_snap(n) == n : n % 12 == st.keys[0] % 12)
+            if (DRUM_KEYS(st.inst) || (st.keys[1] ? scale_snap(n) == n : n % 12 == st.keys[0] % 12))
                 m |= 1u << k;                    /* (CHROM: every key is in it, so the roots alone) */
         }
         return m ^ eng_sounding_lo();

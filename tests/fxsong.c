@@ -155,6 +155,24 @@ int main(void)
     CHECK(st.glo[3] == 60 && opt[OPT_KEYVEL] == KV_HARD, "BRIGHT and KEY VEL are the box's");
     h1_rec_load(rec, rec_n, 0); go(300);
     CHECK(st.ip[URCHIN].fx[0] == 60 && st.ip[KOI].fx[2] == 80 && eng_loop_used() > 0, "a recorded cassette brings its own");
+    /* KEYS leaves the drums alone, and nothing else */
+    st.keys[0] = 2; st.keys[1] = 1;
+    {
+        static const int DRUMS[3] = {INST_BONK, INST_TILT, INST_PLUNK};
+        int k, n, ok = 1, other = 0;
+        for (k = 0; k < NINST; k++) {
+            int drum = k == DRUMS[0] || k == DRUMS[1] || k == DRUMS[2], moved = 0;
+            st.inst = (uint8_t)k;
+            for (n = 53; n < 77; n++) moved += scale_snap(n) != n;
+            if (drum) ok &= !moved; else other += moved > 0;
+        }
+        CHECK(ok && other == NINST - 3, "root and scale: every instrument but the drums");
+        st.inst = INST_BONK; opt[OPT_LEDS] = 2;
+        CHECK((h1_key_leds() | eng_sounding_lo()) == (1u << H1_NKEYS) - 1u, "LEDS SCALE: every drum lit");
+        opt[OPT_LEDS] = 0;
+    }
+    CHECK(insts[INST_BONK] == &inst_bonk && insts[INST_TILT] == &inst_tilt && insts[INST_PLUNK] == &inst_plunk && insts[INST_ORIG] == &inst_orig, "their places");
+    CHECK(!insts[INST_ORIG]->def.fx[0] && !insts[INST_ORIG]->def.fx[2] && !insts[INST_ORIG]->def.knob0[3], "ORIG starts dry");
     printf("fxsong: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

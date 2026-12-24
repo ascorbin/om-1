@@ -297,7 +297,7 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.07"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.071"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INST_ACID 15             /* its place in insts[] */
 #define INTRO_PART PART(INST_ACID, 7)   /* BUBBLE */
@@ -418,6 +418,12 @@ extern uint32_t eng_rng;
 
 /* scale helper shared by UI and engine */
 int scale_snap(int note);
+/* the instruments whose keys are drums, each its own: KEYS' root and scale leave them alone (0.071) */
+#define INST_BONK 6              /* (places in insts[], synth.c) */
+#define INST_TILT 13
+#define INST_ORIG 14
+#define INST_PLUNK 16
+#define DRUM_KEYS(i) ((i) == INST_BONK || (i) == INST_TILT || (i) == INST_PLUNK)
 
 /* ui.c */
 void ui_init(void);
