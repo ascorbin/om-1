@@ -4,7 +4,7 @@
 // OM-1's installer: fm1-base's web/installer.html (commit 548a2b0), in German, the package read from a ZIP, without
 // m-bootloader, resources and the crash report. build.py puts fm1ports.js, fm1pkg.js and fm1ota.js in front of it.
 const $ = (id) => document.getElementById("om1-" + id);
-const PRODUCT = "FM-1_151300", VERSION = "0.07", SHA = "{{SHA}}";
+const PRODUCT = "FM-1_151300", VERSION = "0.071", SHA = "{{SHA}}";
 const T = {
   nomidi: "Dieser Browser kann nicht installieren. Öffne die Seite am Computer in Chrome oder Edge.",
   loadfail: "Die Firmware ließ sich nicht laden. Lade die Seite neu. ",
