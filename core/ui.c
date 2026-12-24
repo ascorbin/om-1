@@ -3,6 +3,7 @@
  * layout for every page and every instrument: four columns, one per knob, left to right.
  *
  *   PRESETS    the instrument               ALGORITHM   its algorithm (8 each)
+ *              (and after the last one SONGS, OM-1's: songs.c has what everything does there)
  *   KNOB 1-4   home: the instrument's four live modulations. A page: its four columns.
  *   SELECT     home: tempo (the step cursor while writing steps). A page: the next or previous page.
  *   FX SEL ENV LFO GLO ARP SEQ   open that page; again, or HOME, goes back
@@ -23,6 +24,7 @@
  *   OCT- OCT+  octave; both, back to the middle
  */
 #include "internal.h"
+#include "songs.h"
 
 /* ---- pages ------------------------------------------------------------------------------ */
 static const char *const O_ARPMODE[] = {"OFF", "UP", "DOWN", "UPDN", "RAND", "ORDER", "CHORD"};
@@ -82,6 +84,8 @@ static const uint8_t PAGE_AT[PG_BUTTONS][2] = {{0, 1}, {0, 0}, {1, 0}, {2, 0}, {
 
 const ParamDef *page_param(int pg, int i)
 {
+    if (pg == PG_SONGS)
+        return &song_params[i];
     if (pg == PG_SEQ && i == 3 && st.seq[0] == SEQ_STEP)
         return &P_GRID;
     return &pages[pg].p[i];
@@ -101,6 +105,7 @@ uint8_t *page_value(int pg, int i)
     case PG_MIDI: return &opt[i];
     case PG_SETUP: return &opt[4 + i];
     case PG_PLAY: return &opt[8 + i];
+    case PG_SONGS: return song_value(i);
     default: return &KNOBS_NOW(st.inst)[i];
     }
 }
@@ -256,9 +261,36 @@ static int accel(int enc, int d)
     return d * m;
 }
 
+/* where the knobs stand: on a page, SONGS' own, or the instrument's (PG_HOME) */
+static int knob_page(void) { return page == PG_HOME && songs_on ? PG_SONGS : page; }
+
+static APART void set_songs(void)
+{
+    songs_up(1);
+    name_t = 0.0f;
+    page = PG_HOME;
+    vis.fresh = 1;                               /* (so the instrument's picture starts anew after it) */
+    toast_t = 9.0f;
+    if (ring_kind == RING_INST)
+        ring_t = 9.0f;
+}
+
+void ui_loaded(void)
+{
+    int i;
+    vis.fresh = 1;
+    vis.algo = vis.algo_prev = st.ip[st.inst].algo;
+    vis.algo_t = 1.0f;
+    for (i = 0; i < 4; i++)
+        knob_touch[i] = 9.0f;
+    mark_dirty();
+}
+
 static APART void set_instrument(int i)
 {
     int hint = seq.mode == SEQ_LOOP && (seq.loop_state == LOOP_PLAY || seq.loop_state == LOOP_IDLE);
+    if (songs_on)
+        songs_up(0);
     st.inst = (uint8_t)i;
     eng_post(EV_INST, i);
     name_t = 0.0f;
@@ -541,6 +573,14 @@ SMALL void h1_key_vel(int key, int down, int vel)
         int note = scale_snap(53 + key + 12 * st.octave) + opt[OPT_TRANS] - TRANS_MID;
         if (key_down[key])
             return;
+        if (songs_on || songs_busy()) {          /* SONGS makes no sound: a key picks a slot */
+            if (songs_on && page == PG_HOME) {
+                int copy = (int)(btn_held >> H1_BTN_EDIT & 1u);
+                if (songs_key(key, copy) && copy)
+                    btn_fired[H1_BTN_EDIT] = 3;
+            }
+            return;
+        }
         note = iclamp(note, 0, 127);
         key_down[key] = 1;
         key_note[key] = (uint8_t)note;
@@ -573,6 +613,8 @@ SMALL void h1_midi(uint8_t status, uint8_t d1, uint8_t d2)
             eng_post(EV_SUSTAIN, d2 >= 64u);
         return;
     }
+    if ((songs_on || songs_busy()) && ((type == 0x90u && d2) || (type == 0xB0u && d1 >= 20 && d1 <= 23)))
+        return;                                              /* (SONGS: nothing to play, nothing to turn) */
     if (type == 0x90u && d2)
         eng_post_note(1, d1 & 127, d2 & 127, 1);             /* with its velocity */
     else if (type == 0x80u || type == 0x90u)
@@ -700,6 +742,10 @@ SMALL void h1_button(int btn, int down)
                 name_t = 0.0f;
             page = PG_HOME;
         }
+        if (btn == H1_BTN_SAVE && songs_on && page == PG_HOME) {
+            songs_save();
+            return;
+        }
         if (btn == H1_BTN_SAVE) {
             dirty = save_asked = 1;
             dirty_ms = now - 5000u;
@@ -712,11 +758,15 @@ SMALL void h1_button(int btn, int down)
                 page = PG_HOME;
                 st.hud = 1;
                 mark_dirty();
-            } else {
+            } else if (!songs_on) {
                 st.hud ^= 1;
                 mark_dirty();
             }
         }
+        return;
+    }
+    if (songs_busy()) {                          /* a song on its way in or out: hands off, for a moment */
+        btn_fired[btn] = 3;
         return;
     }
     if (btn == H1_BTN_EDIT)
@@ -728,6 +778,10 @@ SMALL void h1_button(int btn, int down)
         clear_all = 0;
         if (btn == H1_BTN_REC) {
             btn_fired[btn] = 3;
+            if (songs_on) {
+                songs_clear();
+                return;
+            }
             eng_post(EV_CLEAR, 0);
             toast("ALL CLEARED", 0, 0, 0, -1);
             return;
@@ -812,7 +866,7 @@ static APART void holds(void)
     layview_hold();
     /* hold EDIT: the ring comes up with the volume of the instrument in hand, for SELECT to turn. (A
      * turn of SELECT before that does the same at once: h1_encoder.) */
-    if ((btn_held & (1u << H1_BTN_EDIT)) && !btn_fired[H1_BTN_EDIT] && now - btn_ms[H1_BTN_EDIT] > HOLD_EDIT) {
+    if (!songs_on && (btn_held & (1u << H1_BTN_EDIT)) && !btn_fired[H1_BTN_EDIT] && now - btn_ms[H1_BTN_EDIT] > HOLD_EDIT) {
         btn_fired[H1_BTN_EDIT] = 1;
         ring_show(RING_INST);
     }
@@ -820,7 +874,11 @@ static APART void holds(void)
      * three seconds, the lot (as SAVE resets a step further the longer it is held). */
     if ((btn_held & (1u << H1_BTN_REC)) && !btn_fired[H1_BTN_REC] && now - btn_ms[H1_BTN_REC] > 700u) {
         btn_fired[H1_BTN_REC] = 1;
-        if (st.seq[6] && eng_seq_has(st.inst)) {
+        if (songs_on) {                          /* the whole song, asked first */
+            clear_all_ms = now;
+            clear_all = 1;
+            toast("TAP REC: CLEAR SONG ", songs_at() + 1, 1, 0, -1);
+        } else if (st.seq[6] && eng_seq_has(st.inst)) {
             eng_post(EV_CLEAR, 1 + st.inst);
             toast(insts[st.inst]->name, 0, 0, " CLEARED", -1);
             btn_fired[H1_BTN_REC] = 2;           /* (and the lot, if it stays down) */
@@ -854,7 +912,7 @@ static APART void holds(void)
     }
     /* hold SAVE: back to how it came, a step further the longer it stays down. First the algorithm in
      * hand (its four knobs), then the instrument (every algorithm's knobs and its pages), then the lot. */
-    if ((btn_held & (1u << H1_BTN_SAVE)) && !btn_fired[H1_BTN_SAVE] && now - btn_ms[H1_BTN_SAVE] > HOLD_RESET_ALGO) {
+    if (!songs_on && (btn_held & (1u << H1_BTN_SAVE)) && !btn_fired[H1_BTN_SAVE] && now - btn_ms[H1_BTN_SAVE] > HOLD_RESET_ALGO) {
         int i;
         btn_fired[H1_BTN_SAVE] = 1;
         knobs_default(st.inst, st.ip[st.inst].algo);
@@ -964,8 +1022,8 @@ static APART void fx_all(void)
 
 static APART void set_param(int i, int v)
 {
-    const ParamDef *p = page_param(page, i);
-    uint8_t *q = page_value(page, i);
+    const ParamDef *p = page_param(knob_page(), i);
+    uint8_t *q = page_value(knob_page(), i);
     v = iclamp(v, p->min, p->max);
     active_col = i;
     if (v == *q)
@@ -999,19 +1057,27 @@ static int step_cursor_live(void) { return page == PG_HOME && seq.mode == SEQ_ST
 
 SMALL void h1_encoder(int enc, int d)
 {
-    if (!d || enc < 0 || enc >= H1_NENC)
+    if (!d || enc < 0 || enc >= H1_NENC || songs_busy())
         return;
     switch (enc) {
-    case H1_ENC_PRESET:
-        set_instrument(((st.inst + d) % NINST + NINST) % NINST);
+    case H1_ENC_PRESET: {                        /* the instruments, and SONGS after the last */
+        int to = (((songs_on ? NINST : st.inst) + d) % (NINST + 1) + NINST + 1) % (NINST + 1);
+        if (to == NINST)
+            set_songs();
+        else
+            set_instrument(to);
         break;
+    }
     case H1_ENC_ALGO:
-        set_algo(st.ip[st.inst].algo + d);
+        if (songs_on)
+            songs_turn(d);
+        else
+            set_algo(st.ip[st.inst].algo + d);
         break;
     case H1_ENC_SELECT:
         if (lv_play && lv_key >= 0)              /* the layer view, a layer's key held: its volume */
             layview_volume(accel(enc, d));
-        else if (btn_held & (1u << H1_BTN_EDIT)) {    /* EDIT held: the instrument's volume, on any page */
+        else if (!songs_on && (btn_held & (1u << H1_BTN_EDIT))) {    /* EDIT held: the instrument's volume, on any page */
             btn_fired[H1_BTN_EDIT] = 1;
             set_inst_vol(INST_VOL(st.inst) + accel(enc, d));
         } else if (step_cursor_live())
@@ -1023,12 +1089,13 @@ SMALL void h1_encoder(int enc, int d)
         break;
     default: {
         int i = enc - H1_ENC_K1;
-        if (page == PG_HOME)
+        int pg = knob_page();
+        if (pg == PG_HOME)
             set_knob(i, KNOBS_NOW(st.inst)[i] + accel(enc, d));
         else {
-            const ParamDef *p = page_param(page, i);
+            const ParamDef *p = page_param(pg, i);
             int step = p->kind == PK_ENUM || (p->kind == PK_INT && p->max - p->min < 16) ? d : accel(enc, d);
-            set_param(i, *page_value(page, i) + step);
+            set_param(i, *page_value(pg, i) + step);
         }
         break;
     }
@@ -1050,9 +1117,14 @@ SMALL int h1_control(int enc, int *lo, int *hi, const char **name, const char **
     tx = d;
     switch (enc) {
     case H1_ENC_PRESET:
-        v = st.inst; b = NINST - 1; nm = "PRESETS"; tx = insts[st.inst]->name;
+        v = songs_on ? NINST : st.inst; b = NINST; nm = "PRESETS"; tx = songs_on ? "SONGS" : insts[st.inst]->name;
         break;
     case H1_ENC_ALGO:
+        if (songs_on) {
+            v = songs_at(); b = NSLOTS - 1; nm = "SONG";
+            put_i(d, v + 1);
+            break;
+        }
         v = st.ip[st.inst].algo; b = NALGOS(st.inst) - 1; nm = "ALGORITHM"; tx = insts[st.inst]->algo[v];
         break;
     case H1_ENC_SELECT:
@@ -1070,14 +1142,14 @@ SMALL int h1_control(int enc, int *lo, int *hi, const char **name, const char **
         }
         break;
     default: {
-        int i = enc - H1_ENC_K1;
-        if (page == PG_HOME) {
+        int i = enc - H1_ENC_K1, pg = knob_page();
+        if (pg == PG_HOME) {
             v = KNOBS_NOW(st.inst)[i]; b = 100; nm = insts[st.inst]->knob[i];
             put_i(d, v);
         } else {
-            const ParamDef *p = page_param(page, i);
-            v = *page_value(page, i); a = p->min; b = p->max; nm = p->name;
-            value_text(page, i, d);
+            const ParamDef *p = page_param(pg, i);
+            v = *page_value(pg, i); a = p->min; b = p->max; nm = p->name;
+            value_text(pg, i, d);
         }
         break;
     }
@@ -1091,15 +1163,24 @@ SMALL int h1_control(int enc, int *lo, int *hi, const char **name, const char **
 
 SMALL void h1_control_set(int enc, int v)
 {
-    if (enc < 0 || enc >= H1_NENC)
+    if (enc < 0 || enc >= H1_NENC || songs_busy())
         return;
     switch (enc) {
     case H1_ENC_PRESET:
-        v = iclamp(v, 0, NINST - 1);
-        if (v != st.inst)
+        v = iclamp(v, 0, NINST);
+        if (v == NINST) {
+            if (!songs_on)
+                set_songs();
+        } else if (songs_on || v != st.inst)
             set_instrument(v);
         break;
-    case H1_ENC_ALGO: set_algo(iclamp(v, 0, NALGOS(st.inst) - 1)); break;
+    case H1_ENC_ALGO:
+        if (songs_on) {
+            if (iclamp(v, 0, NSLOTS - 1) != songs_at())
+                songs_pick(iclamp(v, 0, NSLOTS - 1), 0);
+            break;
+        }
+        set_algo(iclamp(v, 0, NALGOS(st.inst) - 1)); break;
     case H1_ENC_SELECT:
         if (btn_held & (1u << H1_BTN_EDIT)) {
             btn_fired[H1_BTN_EDIT] = 1;
@@ -1118,7 +1199,7 @@ SMALL void h1_control_set(int enc, int v)
             goto_page(iclamp(v, 1, NPAGE - 1));
         break;
     default:
-        if (page == PG_HOME) {
+        if (knob_page() == PG_HOME) {
             if (iclamp(v, 0, 100) != KNOBS_NOW(st.inst)[enc - H1_ENC_K1])
                 set_knob(enc - H1_ENC_K1, v);
         } else
@@ -1130,7 +1211,7 @@ SMALL void h1_control_set(int enc, int v)
 /* ---- palette ---------------------------------------------------------------------------- */
 static APART void build_palette(void)
 {
-    const uint8_t *ink = st.ink[st.inst];
+    const uint8_t *ink = songs_on ? SONG_INK : st.ink[st.inst];
     f32 bright = (f32)st.glo[3] * 0.01f;
     int i;
     if (pal_key[0] == ink[0] && pal_key[1] == ink[1] && pal_key[2] == ink[2] && pal_key[3] == st.glo[3] && pal_key[4])
@@ -1150,7 +1231,7 @@ static APART void build_palette(void)
 /* ---- drawing ---------------------------------------------------------------------------- */
 static void draw_name(void)
 {
-    const char *name = insts[st.inst]->name;
+    const char *name = songs_on ? "SONGS" : insts[st.inst]->name;
     f32 t = name_t, size, w, a, y, scale;
     if (t > 1.05f)
         return;
@@ -1558,6 +1639,7 @@ void ui_frame(uint32_t now_ms)
     ring_t += dt;
     ring_up += dt;
 
+    songs_frame(dt);
     build_palette();
     g_clear();
     g_mode(G_MAX);
@@ -1568,15 +1650,19 @@ void ui_frame(uint32_t now_ms)
     if (page == PG_HOME) {
         /* the art sits back while the name is up, then comes forward */
         g_dim(name_t < 0.55f ? 0.3f : 0.3f + 0.7f * smooth01((name_t - 0.55f) / 0.4f));
-        if (opt[OPT_ANIM])                       /* SETUP ANIM OFF: no picture, the name and the algorithm still */
+        if (songs_on)
+            songs_draw(&vis, &seq);
+        else if (opt[OPT_ANIM])                  /* SETUP ANIM OFF: no picture, the name and the algorithm still */
             draw_still();
         else
             insts[st.inst]->draw(&vis);
         g_dim(1.0f);
         g_mode(G_MAX);
         g_origin(0.0f, 0.0f);
-        draw_hud();
-        draw_seq_mark();
+        if (!songs_on) {
+            draw_hud();
+            draw_seq_mark();
+        }
         draw_toast();
         draw_name();
     } else {
@@ -1609,6 +1695,8 @@ SMALL void ui_init(void)
     glob_held = -1;
     master_raw = -1;
     ring_t = 9.0f;
+    songs_on = 0;
+    songs_init();
 }
 
 /* ---- presenting: only what changed goes to the panel -----------------------------------------
@@ -1748,6 +1836,8 @@ uint32_t h1_key_leds(void)
      * sounds, as they do while playing alone (#49). SETUP's LEDS SEQ: the sequencer has them while it runs. */
     if (layview_on())
         return layview_leds();
+    if (songs_on && page == PG_HOME)
+        return songs_leds(fractf(tsec * 2.0f) < 0.7f);
     if ((page == PG_SEQ || seq.write || opt[OPT_LEDS] == 1) && eng_seq_leds(&m, page == PG_SEQ, fractf(tsec * 2.2f) < 0.6f))
         return m;
     if (opt[OPT_LEDS] == 2) {                    /* LEDS SCALE (0.4.0): the keys in the scale lit, a played one dark */

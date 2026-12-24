@@ -1,0 +1,119 @@
+# OM-1 0.03: SONGS on the device's own code (app.c, songs_step) in fm1-base's host simulator, its flash with it: a
+# record is written when its slot is left, whole before its header, and a power-off at any moment loses nothing.
+# Run by tests/run_tests.sh.
+wait 5000
+tap SEQ
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn K3 1
+wait 200
+turn K3 1
+wait 200
+tap HOME
+wait 100
+# the first song: two notes
+tap REC
+key 12 down
+wait 300
+key 12 up
+wait 300
+key 16 down
+wait 300
+key 16 up
+wait 300
+tap REC
+wait 500
+tap PLAY
+wait 500
+expect loop_size 44
+expect song 1
+# SONGS stands before the first instrument
+turn PRESET -1
+wait 300
+peakreset
+key 14 down
+wait 300
+key 14 up
+wait 100
+expect data.0x97000 0xFF
+# the third slot: the first song is put away, and the third is empty
+turn ALGO 2
+wait 3500
+expect song 3
+expect loop_size 12
+expect data.0x97000 0x53
+expect data.0x97001 0x4E
+expect data.0x97002 0x47
+expect data.0x97003 0x31
+expect data.0x9D000 0xFF
+expect data.0xA3000 0xFF
+# another song there: four notes
+turn PRESET 3
+wait 1500
+tap REC
+key 2 down
+wait 200
+key 2 up
+wait 200
+key 4 down
+wait 200
+key 4 up
+wait 200
+key 6 down
+wait 200
+key 6 up
+wait 200
+key 7 down
+wait 200
+key 7 up
+wait 200
+tap REC
+wait 200
+tap PLAY
+wait 1200
+expect loop_size 76
+# a power-off: it is still the third song, though its slot was never written
+power
+wait 4600
+expect song 3
+expect loop_size 76
+expect data.0xA3000 0xFF
+# back to the first with a key, and the third is put away
+songs
+wait 400
+key 0 down
+wait 100
+key 0 up
+wait 3500
+expect song 1
+expect loop_size 44
+expect data.0xA3000 0x53
+# a power-off in the middle of the change back: whatever song is up, it is whole
+key 4 down
+wait 150
+key 4 up
+wait 250
+power
+wait 4600
+songs
+wait 400
+key 4 down
+wait 100
+key 4 up
+wait 3500
+expect song 3
+expect loop_size 76
+key 0 down
+wait 100
+key 0 up
+wait 3500
+expect song 1
+expect loop_size 44
+tap PLAY
+peakreset
+wait 1500
+expect peak_db_min -40

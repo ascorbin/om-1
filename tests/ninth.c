@@ -72,8 +72,8 @@ int main(void)
     h1_init(44100);
     CHECK(NALGOS(LAVA) == 9 && !strcmp(insts[LAVA]->algo[8], "HOOVER"), "LAVA has nine algorithms, the ninth HOOVER");
     for (i = 0; i < NINST; i++)
-        if (i != LAVA)
-            CHECK(NALGOS(i) == 8, "every other instrument has eight");
+        if (i != LAVA && strcmp(insts[i]->name, "ORIG"))
+            CHECK(NALGOS(i) == 8, "every other instrument but ORIG has eight");
     to(LAVA, 7);
     h1_encoder(H1_ENC_ALGO, 1);
     CHECK(h1_algorithm() == 8, "on LAVA ALGORITHM turns on from QUAKE to HOOVER");
@@ -132,8 +132,8 @@ int main(void)
     CHECK(st.step_part[5][0] == PART(4, 6), "a step's part read the old way");
     CHECK(st.layer[2].part == PART(LAVA, 3), "a layer's part read the old way");
     CHECK(!memcmp(st.knob[LAVA][8], insts[LAVA]->def.knob0, 4), "HOOVER's knobs as new");
-    CHECK(st.knob[13][7][2] == 42, "the knob table read across, instrument by instrument");
-    CHECK(st.knob[14][1][0] == (NINST > 14 ? insts[NINST > 14 ? 14 : 0]->def.knob0[0] : 0) && st.ninst == NINST,
+    CHECK(st.knob[12][7][2] == 42, "the knob table read across, instrument by instrument");
+    CHECK(st.knob[13][1][0] == insts[13]->def.knob0[0] && st.knob[14][1][0] == insts[14]->def.knob0[0] && st.ninst == NINST,
           "the slot past the fourteen as new (or empty), and the count saved");
     for (i = 0; i < NLAYER; i++)
         if (i != 2)
@@ -149,7 +149,7 @@ int main(void)
     tap(H1_BTN_PLAY);
     go(100);
     p = (const uint8_t *)h1_loop(&lsize);
-    CHECK(lsize > 12u && p[4] == 2, "a loop is saved as version 2");
+    CHECK(lsize > 12u && p[4] == 3, "a loop is saved as version 3");
     memcpy(lblob, p, lsize);
     for (i = 12; i + 8 <= (int)lsize; i += 8)
         if (lblob[i + 4] == PART(LAVA, 3))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ORIG's voices (core/orig_voices.h): five from the FM-1's own V15 bank, three made for OM-1.
+"""ORIG's voices (core/orig_voices.h): six from the FM-1's own V15 bank, three made for OM-1.
 
   python3 tools/orig_voices.py PATH/TO/fm1_open/app/fm_factory.inc > core/orig_voices.h
 
@@ -57,7 +57,7 @@ CLAV = voice([op([99, 40, 26, 72], [99, 86, 0, 0], 99, 1, kvs=2, rs=3),
               op([99, 66, 44, 60], [99, 70, 0, 0], 72, 6, kvs=5, rs=3, bp=48, rd=24)], 3, 5)
 LIST = [('E.PIANO 1', bank[0], 'PIANO 1 (1)'), ('BASS 1', bank[55], 'SYN BASS6 (56)'), ('BRASS 1', bank[64], 'BRASS 1 (65)'),
         ('TUB BELLS', bank[120], 'TUB BELLS (121)'), ('MARIMBA', MARIMBA, ''), ('HARMONICA', HARMONICA, ''),
-        ('CLAV 1', CLAV, ''), ('HARP 1', bank[104], 'TIBET (105)')]
+        ('CLAV 1', CLAV, ''), ('HARP 1', bank[104], 'TIBET (105)'), ('VOICE 5', bank[83], 'VOICE 5 (84)')]
 if __name__ == '__main__':
     print('''/* OM-1 - ORIG's voices, in the DX7's packed layout (operator 6 first, 17 bytes each; then the pitch envelope,
  * algorithm, feedback, LFO, transpose). Written by tools/orig_voices.py: do not edit.
@@ -66,7 +66,7 @@ if __name__ == '__main__':
  * The voices marked with a bank place are M-VAVE's original V15 factory voices, from fm1_open
  * (https://github.com/m-vave/fm1_open, app/fm_factory.inc, Apache-2.0), their parameters unchanged and their
  * names left out. The others were made for OM-1. */
-static const uint8_t ORIG_VOICE[8][118] = {''')
+static const uint8_t ORIG_VOICE[9][118] = {''')
     for name, v, where in LIST:
         assert len(v) == 128 and all(0 <= x < 128 for x in v), name
         print(f"    {{   /* {name}: {'the FM-1 bank, ' + where if where else 'made for OM-1'} */")

@@ -1,4 +1,4 @@
-/* OM-1 0.02: ORIG and ACID, and a state of version 9 (h1 0.4, OM-1 0.01) read into version 10.
+/* OM-1: ORIG and ACID, and a state of version 9 (h1 0.4, OM-1 0.01) read into version 11.
  *   cc core/*.c tests/om2.c -o build/om2 && build/om2 [a version 9 state saved by OM-1 0.01] */
 #include <stdio.h>
 #include <string.h>
@@ -31,16 +31,15 @@ static void to(int inst, int algo)
     h1_encoder(H1_ENC_ALGO, algo - h1_algorithm());
     go(60);
 }
-enum { ORIG = 16, ACID = 17 };
+enum { BONK = 6, TILT = 13, ORIG = 14, ACID = 15 };
 
 int main(int argc, char **argv)
 {
     int i, a, k, v, inst;
     static uint8_t b9[sizeof(H1V9)];
-    CHECK(NINST == 18 && !strcmp(insts[ORIG]->name, "ORIG") && !strcmp(insts[ACID]->name, "ACID"), "the two new ones, last");
-    CHECK(PART_INST(PART(17, 8)) == 17 && PART_ALGO(PART(17, 8)) == 8 && 1 + 17 * NALGO + 8 <= 255, "a part still fits a byte");
+    CHECK(NINST == 16 && !strcmp(insts[ORIG]->name, "ORIG") && !strcmp(insts[ACID]->name, "ACID"), "the two new ones, last");
     for (inst = ORIG; inst <= ACID; inst++)
-        for (a = 0; a < 8; a++) {
+        for (a = 0; a < NALGOS(inst); a++) {
             h1_init(44100);
             to(inst, a);
             h1_key_vel(7, 1, 100);
@@ -73,7 +72,7 @@ int main(int argc, char **argv)
     CHECK(v, "one by itself starts on its pitch");
     h1_key(0, 0);
 
-    /* version 9 into version 10 */
+    /* version 9 into version 11: PLUNK (15) has gone, its notes play on BONK */
     if (argc > 1) {
         FILE *f = fopen(argv[1], "rb");
         CHECK(f && fread(b9, 1, sizeof b9, f) == sizeof b9, "the file is a version 9 state");
@@ -86,17 +85,17 @@ int main(int argc, char **argv)
         memcpy(o->ink, st.ink, sizeof o->ink);
         memcpy(o->knob, st.knob, sizeof o->knob);
         o->version = 9; o->ninst = 16; o->inst = 9;
-        o->ip[9].algo = 8; o->knob[9][8][1] = 77; o->ip[15].fx[0] = 33; o->rsv[2] = 9 << 4; o->rsv[3] = TRANS_MID + 4 + 3;
+        o->ip[9].algo = 8; o->knob[9][8][1] = 77; o->ip[14].fx[0] = 33; o->rsv[2] = 9 << 4; o->rsv[3] = TRANS_MID + 4 + 3;
         o->steps[63][7] = 61; o->step_part[63][7] = PART(15, 7); o->step_vel[63][7] = 44; o->step_lay[63][7] = 16;
         o->layer[15].part = PART(15, 7); o->layer[15].knob[3] = 12;
     }
     h1_init(44100);
     CHECK(h1_state_load(b9, sizeof b9) == 0, "a version 9 state loads");
-    CHECK(h1_instrument() == 9 && h1_algorithm() == 8 && st.knob[9][8][1] == 77 && st.ip[15].fx[0] == 33, "instrument, algorithm, knobs, pages");
+    CHECK(h1_instrument() == 9 && h1_algorithm() == 8 && st.knob[9][8][1] == 77 && st.ip[TILT].fx[0] == 33, "instrument, algorithm, knobs, pages");
     CHECK(opt[OPT_KEYVEL] == KV_HARD && opt[OPT_TRANS] == TRANS_MID + 3, "KEY VEL and TRANSP");
     if (argc < 2)
-        CHECK(st.steps[63][7] == 61 && st.step_part[63][7] == PART(15, 7) && st.step_vel[63][7] == 44 && st.step_lay[63][7] == 16 &&
-              st.layer[15].part == PART(15, 7) && st.layer[15].knob[3] == 12, "the steps and the layers, to the last");
+        CHECK(st.steps[63][7] == 61 && st.step_part[63][7] == PART(BONK, 7) && st.step_vel[63][7] == 44 && st.step_lay[63][7] == 16 &&
+              st.layer[15].part == PART(BONK, 7) && st.layer[15].knob[3] == 12, "the steps and the layers, to the last");
     CHECK(st.version == H1_VERSION && st.ninst == NINST && !memcmp(st.knob[ORIG][3], insts[ORIG]->def.knob0, 4) &&
           st.ink[ACID][1] == insts[ACID]->ink[1], "ORIG and ACID as new");
     printf("om2: %d checks, %d failed\n", checks, fails);

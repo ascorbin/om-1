@@ -4,6 +4,7 @@
  * small lock-free queue (eng_post) and reads back plain floats for the picture. */
 #include "internal.h"
 #include "dsp.h"
+#include "songs.h"
 
 void fx_init(f32 sr);
 void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm);
@@ -16,8 +17,7 @@ uint32_t eng_rng = 0x2F6E2B1u;
 
 const InstDef *const insts[NINST] = {&inst_cozy, &inst_orbit, &inst_koi, &inst_haunt, &inst_tide,
                                      &inst_pip, &inst_bonk, &inst_urchin, &inst_twang, &inst_lava,
-                                     &inst_knot, &inst_ink, &inst_bard, &inst_turbo, &inst_tilt, &inst_plunk,
-                                     &inst_orig, &inst_acid};
+                                     &inst_knot, &inst_ink, &inst_turbo, &inst_tilt, &inst_orig, &inst_acid};
 
 /* Each algorithm against the rest, so that turning the encoder through the instruments is not a ride on
  * the volume: measured on the same phrase played on every one of them (the order is insts[]'s). */
@@ -34,11 +34,9 @@ static const f32 algo_gain[NINST][NALGO] = {           /* (0: an algorithm the i
     /* LAVA   */ {0.841f, 0.794f, 1.000f, 0.891f, 1.000f, 0.891f, 1.496f, 1.000f, 1.426f},
     /* KNOT   */ {1.000f, 0.891f, 1.000f, 0.668f, 0.841f, 1.259f, 0.841f, 0.841f, 0.000f},
     /* INK    */ {1.122f, 0.750f, 1.000f, 1.000f, 1.000f, 1.000f, 1.000f, 0.841f, 0.000f},
-    /* BARD   */ {1.000f, 1.000f, 1.000f, 1.000f, 1.189f, 1.122f, 1.334f, 1.189f, 0.000f},
     /* TURBO  */ {1.189f, 1.000f, 1.000f, 1.189f, 1.585f, 1.000f, 1.259f, 1.000f, 0.000f},
     /* TILT   */ {0.750f, 0.668f, 0.750f, 0.750f, 1.059f, 1.000f, 1.189f, 0.447f, 0.000f},
-    /* PLUNK  */ {1.000f, 1.189f, 1.000f, 1.122f, 1.000f, 0.891f, 1.334f, 1.122f, 0.000f},
-    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 0.000f},
+    /* ORIG   */ {0.459f, 1.254f, 1.186f, 0.570f, 3.500f, 0.974f, 1.161f, 1.063f, 1.200f},
     /* ACID   */ {1.558f, 1.538f, 1.670f, 1.046f, 1.559f, 1.620f, 3.207f, 1.661f, 0.000f},
 };
 
@@ -1409,6 +1407,17 @@ static void handle(uint32_t e)
     case EV_SUSTAIN: sustain(a & 1); break;
     case EV_CLEAR_LAY: clear_layer(a); break;
     case EV_UNLATCH: unlatch(); phys_down = 0; break;
+    case EV_HALT: {
+        int i;
+        loop_stop();
+        step_stop();
+        step_write = 0;
+        for (i = 0; i < nlev; i++)
+            lev[i].on &= 0x7F;
+        panic(0);
+        cue_p = 0;
+        break;
+    }
     case EV_INST:
         if (a < NINST && a != cur_i) {
             unlatch();
@@ -1887,6 +1896,8 @@ static APART void stem_map(void)
             stem_of[i] = NSTEM - 1;
 }
 
+static volatile uint32_t quiet_n, novoice_n;     /* control blocks in a row: the output silent, no voice sounding */
+static int hushed;
 static void block(f32 *L, f32 *R)
 {
     static f32 bl[CTRL], br[CTRL];               /* one instrument's voices, before its post */
@@ -2120,7 +2131,16 @@ static void block(f32 *L, f32 *R)
              * sound, quieter. The gain eases (about 10 ms) and ramps across the block, so a turn of the
              * knob does not zip. At full, and that is how every instrument comes, the samples go in
              * untouched. */
-            f32 tg = inst_gain(inst), g0 = r->ig, g1 = g0 + (tg - g0) * 0.07f;
+            f32 tg = inst_gain(inst), g0 = r->ig, g1;
+            /* (SONGS up and nothing playing: what an instrument sounds by itself, COZY's dust, goes too) */
+            int hush = songs_on && in_hand && novoice_n > 400u && !step_playing && (loop_state == LOOP_IDLE || loop_state == LOOP_EMPTY);
+            if (hush)
+                tg = 0.0f;
+            else if (hushed && in_hand)
+                g0 = tg;                         /* (back at once: a song's first note is not to fade in) */
+            if (in_hand)
+                hushed = hush;
+            g1 = g0 + (tg - g0) * 0.07f;
             if (absf(tg - g1) < 0.0004f)
                 g1 = tg;
             r->ig = g1;
@@ -2275,7 +2295,6 @@ static void lim_block(f32 *L, f32 *R)
 /* Silence, for what stalls the sound (a flash erase, ~17 ms): no voice, and the output under hearing for half a
  * second, or no voice for six (COZY's crackle never stops, and a long echo at the top of ECHO hangs on faintly:
  * by then a stall in it is lost in it). */
-static volatile uint32_t quiet_n, novoice_n;     /* control blocks in a row: the output silent, no voice sounding */
 int eng_silent(void)
 {
     return !eng_voices() && (quiet_n > (uint32_t)(SR * 0.5f) / CTRL || novoice_n > (uint32_t)(SR * 6.0f) / CTRL);
@@ -2301,11 +2320,51 @@ static APART void stems_out(uint32_t at, uint32_t pos, uint32_t take)
     }
 }
 
+/* The main loop changes what the engine reads (a whole song at once): while it does, silence. A render is never cut
+ * into by the main loop, so once this is set none is under way. */
+static volatile int held_off;
+void eng_hold(int on) { held_off = on; }
+int eng_queued(void) { return ev_r != ev_w; }
+
+/* main loop, the sequencer running or not: a note may be counted twice or missed while a take goes on */
+int eng_song_shape(uint16_t n[16])
+{
+    int i, j, all = 0, ne = nlev, len = imax(1, (int)loop_len), ns = imax(1, step_count());
+    for (i = 0; i < 16; i++)
+        n[i] = 0;
+    if (st.seq[0] == SEQ_STEP) {
+        for (i = 0; i < NSTEP; i++)
+            for (j = 0; j < NSNOTE; j++)
+                if (st.steps[i][j]) {
+                    all++;
+                    if (i < ns)
+                        n[i * 16 / ns]++;
+                }
+        for (i = 0; i < ne; i++)                 /* (a loop is kept too, while the steps show) */
+            all += lev[i].on & 1;
+        return all;
+    }
+    for (i = 0; i < ne && i < NLEV; i++)
+        if (lev[i].on & 1) {
+            all++;
+            n[imin(15, (int)lev[i].tick * 16 / len)]++;
+        }
+    for (i = 0; i < NSTEP; i++)
+        for (j = 0; j < NSNOTE; j++)
+            all += st.steps[i][j] != 0;
+    return all;
+}
+
 void eng_render(int32_t *lr, uint32_t n)
 {
     static f32 L[CTRL], R[CTRL];
     static uint32_t have, pos;                   /* frames of a block not yet handed out */
     uint32_t at = 0, run;
+    if (held_off) {
+        for (at = 0; at < 2u * n; at++)
+            lr[at] = 0;
+        return;
+    }
     stem_on = stem_get && stem_get(0, &run) != 0;   /* a computer records */
     while (n) {
         uint32_t take, i;
@@ -2353,8 +2412,12 @@ SMALL void eng_init(uint32_t sample_rate)
         for (k = 0; k < sizeof ir; k++)
             p[k] = 0;
     }
-    for (i = 0; i < NINST; i++)
+    for (i = 0; i < NINST; i++) {
         ir[i].ig = inst_gain(i);
+        ir[i].b.sr = SR;                         /* (one heard in layers alone never gets its own numbers, and its */
+        ir[i].b.isr = ISR;                       /* post asks for these while it rings out) */
+        ir[i].b.bpm = 120.0f;
+    }
     {
         uint8_t *p = (uint8_t *)lrun;
         uint32_t k;
@@ -2491,8 +2554,8 @@ const uint8_t *eng_loop_blob(uint32_t *size)
         lev[i].lay = (uint8_t)layer_of(lev[i].lay, lev[i].part);
     put16(h, LOOP_MAGIC & 0xFFFFu);
     put16(h + 2, LOOP_MAGIC >> 16);
-    h[4] = 2;                                    /* the version: 2 since parts are counted (PART), 1 before */
-    h[5] = 0;
+    h[4] = 3;                                    /* the version: 3 without BARD and PLUNK, 2 since parts are counted, 1 before */
+    h[5] = song_slot;
     put16(h + 6, (uint32_t)ne);
     put16(h + 8, (uint32_t)loop_len);
     put16(h + 10, 0);
@@ -2505,12 +2568,14 @@ const uint8_t *eng_loop_blob(uint32_t *size)
 int eng_loop_load(const uint8_t *b, uint32_t n)
 {
     uint32_t ne, len, i, k = 0;
-    if (!b || n < LOOP_HEAD || get16(b) != (LOOP_MAGIC & 0xFFFFu) || get16(b + 2) != (LOOP_MAGIC >> 16) || b[4] < 1 || b[4] > 2)
+    if (!b || n < LOOP_HEAD || get16(b) != (LOOP_MAGIC & 0xFFFFu) || get16(b + 2) != (LOOP_MAGIC >> 16) || b[4] < 1 || b[4] > 3)
         return -1;
     ne = get16(b + 6);
     len = get16(b + 8);
     if (ne > NLEV || n < LOOP_HEAD + ne * 8u || len < 24u || len > 128u * 480u)
         return -1;
+    if (b[4] >= 3)
+        song_slot = b[5] < H1_NSLOTS ? b[5] : 0;
     loop_release();                              /* (what the loop it replaces held: let go) */
     for (i = 0; i < ne; i++) {
         const uint8_t *e = b + LOOP_HEAD + i * 8u;
@@ -2524,7 +2589,7 @@ int eng_loop_load(const uint8_t *b, uint32_t n)
             d->tick = (uint16_t)tick;
             d->note = e[2] & 127u;
             d->on = e[3] & 1u;
-            d->part = b[4] == 1 ? PART_V8(e[4]) : part_ok(e[4]) ? e[4] : 0u;
+            d->part = b[4] == 1 ? part_v10(PART_V8(e[4])) : b[4] == 2 ? part_v10(e[4]) : part_ok(e[4]) ? e[4] : 0u;
             if (d->part && e[5] >= 1 && e[5] <= NLAYER && !st.layer[e[5] - 1].part) {
                 st.layer[e[5] - 1].part = d->part;  /* a layer the state lost (saved apart, before 0.3.3): back, at */
                 layer_snap(&st.layer[e[5] - 1]);    /* full and heard, on the part's settings as they are now */

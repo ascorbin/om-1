@@ -1,5 +1,14 @@
 # Changelog
 
+## OM-1 0.03
+
+SONGS: a place among the instruments, after the last, that makes no sound and keeps eight whole recordings (loop, steps,
+layers, song parts, tempo, keys and every instrument's settings) in flash. BARD and PLUNK are out (their notes play on TWANG
+and BONK). ORIG has a ninth voice, VOICE 5. New pictures for ORIG (nine) and ACID (eight), in the round. The saved state is
+version 11 and a saved loop version 3; versions 4 to 10 and 1 to 2 are read. h1's web page that makes a .mid of a loop
+does not know version 3: tools/h1_loop_mid.py does. Fixed, from h1: an instrument heard only in recorded layers since
+the start had no sample rate for its effects while they rang out. Not yet tried on an FM-1.
+
 ## OM-1 0.02
 
 Two instruments: ORIG (the FM-1's own six-operator voices: five from its factory bank, three made for OM-1) and ACID

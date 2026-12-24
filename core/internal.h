@@ -8,7 +8,7 @@
 #define NVOICE 8
 #define NSTEP 64                 /* the step sequencer's pattern, at most */
 #define NSNOTE 8                 /* notes a step holds, at most */
-#define NINST 18
+#define NINST 16
 #define NALGO 9                  /* algorithms an instrument may have: eight each, and LAVA a ninth (HOOVER) */
 #define NLAYER 16                /* recorded layers, each with its own settings */
 #define NLEV 2048                /* the loop's events, a note-on and a note-off a note, across every layer */
@@ -75,7 +75,9 @@ typedef struct InstParams {
 #define IP_CUT 0
 
 #define H1_MAGIC 0x31483148u     /* "H1H1" */
-#define H1_VERSION 10u
+#define H1_VERSION 11u
+/* Version 11 (OM-1 0.03) is version 10 without BARD and PLUNK: the instruments after them have moved up (h1.c, OLD_OF). */
+#define H1_V10_NINST 18
 /* Version 10 (OM-1 0.02) is version 9 with eighteen slots, for ORIG and ACID.
  * Version 9 has room for NSLOT instruments of NALGO algorithms, and says in ninst how many it was saved
  * with: the slots from there on are taken as new when it is loaded, so instruments can be added without a
@@ -200,8 +202,12 @@ void knobs_default(int inst, int algo);          /* h1.c: one algorithm's knobs 
 #define PART_INST(p) (PART_SOME(p) ? (int)(((uint32_t)(p) - 1u) / NALGO) : 0)
 #define PART_ALGO(p) (PART_SOME(p) ? (int)(((uint32_t)(p) - 1u) % NALGO) : 0)
 #define PART_V8(p) ((uint8_t)(((p) & 0x80u) && (((p) >> 3) & 15u) < H1_OLD_NINST ? PART(((p) >> 3) & 15u, (p) & 7u) : 0u))
+/* (PART_V8's answer counts the instruments as version 10 did: part_v10, h1.c, takes both to now) */
+uint8_t part_v10(uint32_t p);
 
 extern H1State st;
+extern uint8_t song_slot;                        /* the slot the song in hand is of, 0..7: saved with the loop */
+void song_blank(void);                           /* h1.c: nothing recorded any more (the sequencer is stopped) */
 
 #ifdef __clang__
 #define SMALL __attribute__((minsize))           /* a picture's own code built small: its time goes in the primitives */
@@ -268,7 +274,7 @@ typedef struct InstDef {
 } InstDef;
 
 extern const InstDef inst_pip, inst_bonk, inst_urchin, inst_twang, inst_lava, inst_knot, inst_ink, inst_tide, inst_haunt,
-                     inst_bard, inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_plunk, inst_orig, inst_acid;
+                     inst_turbo, inst_orbit, inst_cozy, inst_koi, inst_tilt, inst_orig, inst_acid;
 extern const InstDef *const insts[NINST];
 /* how many algorithms an instrument has: eight, or nine where it names a ninth */
 #define NALGOS(i) (insts[i]->algo[NALGO - 1] ? NALGO : NALGO - 1)
@@ -290,7 +296,7 @@ extern const uint8_t KEYVEL[];   /* OPT_KEYVEL: the velocity the panel's keys pl
 enum { KV_SOFT, KV_TOUCH, KV_HARD, KV_127, KV_112, KV_96, KV_80, KV_64, KV_48, KV_32, NKV };
 #define KEY_VEL_NONE 100         /* a key struck with no reading (CTL-1's) */
 #define OM1_NAME "OM-1"
-#define OM1_VERSION "0.02"       /* (the intro draws the v itself: the stroke font has capitals only) */
+#define OM1_VERSION "0.03"       /* (the intro draws the v itself: the stroke font has capitals only) */
 #define INTRO_MS 4000u
 #define INTRO_CUE_MS 300u        /* the notes begin a moment in, once the output is up */
 extern uint8_t opt[NOPT];
@@ -325,7 +331,8 @@ enum { EV_NOTE_ON = 1, EV_NOTE_OFF, EV_PANIC, EV_INST, EV_UNLATCH, EV_REC, EV_PL
        EV_SEQ_MODE,              /* loop <-> step: stop whichever was running */
        EV_CUE,                   /* a: one of the cues below */
        EV_SUSTAIN,               /* MIDI's sustain pedal: a = 1 down, 0 up */
-       EV_CLEAR_LAY };           /* a = 1..NLAYER: what that layer holds, and the layer */
+       EV_CLEAR_LAY,             /* a = 1..NLAYER: what that layer holds, and the layer */
+       EV_HALT };                /* the sequencer stopped, whichever way it was going, and every note let go */
 enum { LOOP_EMPTY, LOOP_IDLE, LOOP_ARMED, LOOP_REC, LOOP_PLAY, LOOP_DUB };
 enum { SEQ_LOOP, SEQ_STEP };
 enum { CLICK_REC, CLICK_ON, CLICK_OFF };       /* the metronome: while recording, always, never */
@@ -388,6 +395,10 @@ int eng_seq_leds(uint32_t *out, int page_open, int blink);   /* the pattern on t
 uint32_t eng_voices(void);
 void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI out, on MIDI's CHAN */
 int eng_silent(void);
+void ui_loaded(void);                            /* ui.c: another song is in hand, so everything shown is as new */
+int eng_queued(void);                            /* events the engine has not got to yet */
+void eng_hold(int on);                           /* main loop: silence, and nothing recorded is read until it is off */
+int eng_song_shape(uint16_t n[16]);              /* main loop: how many notes there are, and in each sixteenth */
 void eng_load(int pct);
 int eng_vcap(void);
 extern volatile f32 eng_bend, eng_wheel;         /* MIDI in: the pitch bend in semitones, the mod wheel 0..1 */

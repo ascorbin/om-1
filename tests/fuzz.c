@@ -131,12 +131,43 @@ static void pipe_poll(void)
         pipe_one();
 }
 
+/* a port that keeps SONGS' records: in memory, sometimes spoilt, sometimes refusing (OM-1) */
+static void song_port(void)
+{
+    static uint8_t rec[H1_NSLOTS][H1_REC_MAX];
+    static uint32_t len[H1_NSLOTS];
+    int copy, s = h1_slot_ask(&copy), was = h1_slot();
+    uint8_t m[H1_SLOT_META];
+    if (s < 0 || !h1_loop_quiet() || below(4) == 0)
+        return;
+    if (below(12) == 0) {
+        h1_slot_done(0);
+        return;
+    }
+    len[was] = h1_rec_empty() ? 0 : h1_rec_size();
+    if (len[was] > H1_REC_MAX)
+        die("a song too long", (int)len[was], 0, 0, 0);
+    if (len[was])
+        h1_rec_read(0, rec[was], len[was]);
+    h1_slot_meta(m);
+    h1_slot_told(was, len[was] ? m : 0);
+    if (copy)
+        h1_slot_take(s);
+    else if (s != was) {
+        if (len[s] && below(6) == 0)
+            rec[s][12 + below((int)len[s] - 12)] = (uint8_t)below(256);
+        h1_rec_load(len[s] ? rec[s] : 0, len[s], s);
+    }
+    h1_slot_done(1);
+}
+
 static void frame(uint32_t ms, int with_sound)
 {
     now_ms += ms;
     if (with_sound)
         sound(ms > 16 ? 256u * 3u : 256u * (uint32_t)(1 + below(3)));
     h1_frame(now_ms);
+    song_port();
     if (piped) {
         const uint8_t *fb = h1_framebuffer();
         int i;

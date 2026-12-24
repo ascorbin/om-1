@@ -4,8 +4,8 @@
   "name": "OM-1",
   "author": "Owi Mahn",
   "license": "MIT",
-  "tagline": "Eighteen animated instruments, played with touch velocity",
-  "description": "h1's sixteen instruments, each a full-screen animated picture you play, with velocity from the FM-1's own keys: how hard a key is struck sets how loud and bright it sounds, and goes out over USB MIDI.",
+  "tagline": "Sixteen animated instruments and eight songs, played with touch velocity",
+  "description": "Sixteen instruments (fourteen of h1's, ORIG and ACID), each a full-screen animated picture you play, with velocity from the FM-1's own keys: how hard a key is struck sets how loud and bright it sounds, and goes out over USB MIDI. Eight song slots keep whole recordings.",
   "tags": ["synth", "sequencer", "experimental"],
   "source": "https://github.com/jakehandy/h1",
   "hardware": {

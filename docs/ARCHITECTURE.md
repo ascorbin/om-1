@@ -8,8 +8,9 @@ core/        the whole firmware: portable C99, single-precision float, no libc, 
   gfx.c        anti-aliased lines, discs, rings, ellipses, filled polygons, a stroke font
   ui.c         what every control does, the name flash, the knob strip, the settings pages
   inst_*.c     one file per instrument: its sound and its picture, side by side
-  smp.c        plays the recordings BARD and TWANG are built on (smp_data.c, written by tools/samples)
-  plunk_data.c  PLUNK's recorded hits (written by tools/samples/drums.py; inst_plunk.c plays them)
+  smp.c        plays the recordings TWANG is built on (smp_data.c, written by tools/samples)
+  solid.c      small solids in perspective: ORIG's and ACID's pictures (OM-1)
+  songs.c      SONGS: eight slots for whole recordings, their screen and controls (OM-1; the flash side is app.c, songs_step)
   str.h        the string those recordings' plucks are fed into
 port/rfm1/   the core as an .rfm1 (WebAssembly behind the fm1core ABI) for the FM-1 browser simulator
 port/host/   a script runner that writes images and WAVs: where art is tuned and tests run
@@ -43,7 +44,7 @@ first mixes them afterwards in voice order. The sound is the same to the bit as 
 
 What that asks of an instrument: `render` may write the voice it is given and its output, and read
 anything `block` and `note` set up. It must not write memory another voice's `render` reads. (COZY
-and BARD each set a `sounding` flag from `render`; both cores only ever set it, and `post` reads it
+sets a `sounding` flag from `render`; both cores only ever set it, and `post` reads it
 after they are done.)
 
 The second core is in the default build (`cpu2 = true` in `app/fm1.toml`). On an FM-1 playing 16
@@ -186,7 +187,8 @@ CC 20-23 as the home knobs turn. Never a note or a CC 123 that came in over MIDI
 echoes its input does not loop. A note-on or a knob goes out only while the USB queue has room to spare
 (app.c), so a full queue never leaves a note-off out. The device sends it over USB; the FM-1's TRS jack is an input only.
 
-The saved state is version 9 (3344 bytes; 7 was never released). It has room for 16 instruments
+(OM-1 0.02 wrote version 10, with 18 slots, and 0.03 writes version 11: the same without BARD and PLUNK, their notes going
+to TWANG and BONK, h1.c `OLD_OF`, `NEW_OF`. What follows is h1's.) The saved state is version 9 (3344 bytes; 7 was never released). It has room for 16 instruments
 (`NSLOT`) of nine algorithms each, and keeps in `ninst` how many instruments it was saved with: on a
 load, the slots from there on come up as new, so adding an instrument (TILT and PLUNK) needs no new
 version; they are last in PRESETS so that an instrument's number, which a recorded note's part holds,
@@ -214,7 +216,7 @@ keys still send real encoder detents.
 
 ## The recordings
 
-BARD and TWANG are recordings of real instruments, all CC0 (`docs/SAMPLES.md` lists each one, where it
+TWANG is recordings of real instruments, all CC0 (`docs/SAMPLES.md` lists each one, where it
 came from and its licence). `tools/samples/build.py` fetches them, cuts them and writes
 `core/smp_data.c`: 162 KB of 8-bit mu-law at 22.05 kHz, 56 cuts in 16 banks. It needs ffmpeg, numpy and
 scipy, and only runs when a recording changes; the firmware build just compiles its output.
@@ -232,14 +234,6 @@ that repeats, a whole number of periods long and crossfaded into itself.
 
 Every cut is stored with its highs lifted and the player (`smp_read`) lowers them again, which puts the
 8 bits' noise under the sound instead of over it.
-
-PLUNK's kits are another matter: 33 single hits (`sources.DRUMS`, all from VCSL), cut by
-`tools/samples/drums.py` into `core/plunk_data.c`, 25.7 KB. A drum is short and can take some grit, so
-they are 4-bit IMA ADPCM, each at the lowest rate its top allows (5.5 to 22.05 kHz), a tenth of a second
-or so. The hit's own dying away is divided out before it is stored and the player multiplies it back,
-longer or shorter with DECAY; a ringing hit (gong, bells, cymbal) keeps a short stretch that repeats
-while the player lets it fade. Five kits are picks and tunings from that pool, and three more are
-treatments of it (slowed, small, shuffled): eight separate sampled kits would not have fitted the flash.
 
 ## RAM and flash on the device
 

@@ -3,7 +3,7 @@
  * same time. It prints a hash of every section of the same playing; tests/run_tests.sh runs it on
  * one core (no argument) and on two (argument 2) and compares. Any instrument whose render leans on
  * another voice, or on memory two voices share, comes out different. (Build it with -fsanitize=thread to see what two renders share: the
- * `sounding` flags of COZY and BARD, which both only ever set, are all there is.) */
+ * `sounding` flag of COZY, which both only ever set, is all there is.) */
 #include <pthread.h>
 #include <sched.h>
 #include <stdatomic.h>

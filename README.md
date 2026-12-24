@@ -1,13 +1,39 @@
-# OM-1 v0.02
+# OM-1 v0.03
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.
 
-**v0.02 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+**v0.03 ist im Simulator getestet, noch auf keinem FM-1.** Vor dem Installieren ein Backup machen (siehe unten, "Install").
+
+## Neu in v0.03
+
+- **SONGS**, ein Bereich mit acht Song-Plätzen. Er liegt bei PRESETS hinter dem letzten Instrument und macht selbst keinen
+  Ton. Jeder Platz behält eine ganze Aufnahme: Loop, Steps, alle Layer, die Song-Teile, Tempo, Swing, Tonart und die
+  Einstellungen aller Instrumente. Die Plätze bleiben nach dem Ausschalten erhalten.
+
+  | In SONGS | |
+  |---|---|
+  | ALGORITHM | Song 1 bis 8, wechselt eine halbe Sekunde nach dem Drehen |
+  | die ersten acht weißen Tasten | Song sofort wählen (Licht: belegt, blinkend: gewählt) |
+  | KNOB 1 bis 4 | TEMPO, SWING, BARS, CLICK |
+  | PLAY / REC | wie überall; läuft ein Song, spielt der nächste gleich weiter |
+  | REC halten, dann REC antippen | Song löschen |
+  | SAVE | Song sofort sichern (beim Wechseln geschieht das von selbst) |
+  | EDIT halten + weiße Taste | Song auf einen leeren Platz kopieren |
+
+  Aufnehmen: in SONGS den Platz wählen, dann zu einem Instrument drehen und wie gewohnt aufnehmen. Beim Wechseln hält
+  die Musik kurz an, weil der Speicher nur in Stille beschrieben wird.
+- **ORIG: VOICE 5** als neunter Klang (FM-1-Werksbank, Platz 84).
+- **Neue Animationen** in 3D: neun für ORIG (jeder Klang baut den FM-1 anders um), acht für ACID (Zitrone mit
+  Eiswürfeln, Sternen, Strahlen, Kugeln ...). Bei jeder Note bricht das Bild per Datamosh.
+- **PLUNK und BARD sind entfernt.** Aufnahmen mit ihnen spielen weiter: BARD klingt jetzt mit TWANG, PLUNK mit BONK.
+- Der Loop aus v0.02 liegt nach dem Update in Song 1.
+
+Zurück auf v0.02: Einstellungen und Loop beginnen dort neu, die acht Songs bleiben im Speicher liegen.
 
 ## Neu in v0.02
 
-- **ORIG** (grau, Instrument 17): sechs Sinus-Operatoren wie im FM-1 ab Werk. ALGORITHM wählt den Klang:
+- **ORIG** (grau): sechs Sinus-Operatoren wie im FM-1 ab Werk. ALGORITHM wählt den Klang:
 
   | Klang | Herkunft |
   |---|---|
@@ -21,7 +47,7 @@ Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Cha
   | HARP 1 | FM-1-Werksbank, Platz 105 "TIBET" |
 
   Knöpfe: BRIGHT (Mitte = Original), LENGTH (Mitte = Original), VIBE, CHORUS.
-- **ACID** (gelbgrün, Instrument 18): eine Basslinie im Stil der silbernen Kiste, mit CLASSIC, SQUARE, GLIDE, SCREAM,
+- **ACID** (gelbgrün): eine Basslinie im Stil der silbernen Kiste, mit CLASSIC, SQUARE, GLIDE, SCREAM,
   RUBBER, TWIN, DEEP, BUBBLE. Knöpfe: CUTOFF, RESO, ENVMOD, DECAY. Harter Anschlag (über 90) ist der Akzent; eine Note
   über einer gehaltenen gleitet. Die Zitrone tropft, und jede Note bricht das Bild per Datamosh.
 - Am Computer heißt das Gerät jetzt "OM-1".
@@ -51,7 +77,8 @@ Installieren: `pip3 install mido python-rtmidi`, dann `python3 base/tools/fm1_in
 
 Wo etwas steht: Tasten `app/app.c` (touch_apply, touch_events, input), KEY VEL `core/h1.c` und `core/ui.c`,
 Intro-Bild `core/ui.c` (draw_intro), Tonfolge `core/synth.c` (CUES, letzter Eintrag), ORIG `core/inst_orig.c` (Klänge:
-`tools/orig_voices.py`), ACID `core/inst_acid.c`.
+`tools/orig_voices.py`), ACID `core/inst_acid.c`, die 3D-Zeichnung `core/solid.c`, SONGS `core/songs.c` und `app/app.c`
+(songs_step).
 
 ## Lizenzen
 
@@ -83,8 +110,7 @@ the details and the manual `.fwsc` route.
 <p>
 <img src="docs/img/cozy.webp" width="104" alt="COZY"> <img src="docs/img/orbit.webp" width="104" alt="ORBIT"> <img src="docs/img/koi.webp" width="104" alt="KOI"> <img src="docs/img/haunt.webp" width="104" alt="HAUNT"> <img src="docs/img/tide.webp" width="104" alt="TIDE">
 <img src="docs/img/pip.webp" width="104" alt="PIP"> <img src="docs/img/bonk.webp" width="104" alt="BONK"> <img src="docs/img/urchin.webp" width="104" alt="URCHIN"> <img src="docs/img/twang.webp" width="104" alt="TWANG"> <img src="docs/img/lava.webp" width="104" alt="LAVA">
-<img src="docs/img/knot.webp" width="104" alt="KNOT"> <img src="docs/img/ink.webp" width="104" alt="INK"> <img src="docs/img/bard.webp" width="104" alt="BARD"> <img src="docs/img/turbo.webp" width="104" alt="TURBO"> <img src="docs/img/tilt.webp" width="104" alt="TILT">
-<img src="docs/img/plunk.webp" width="104" alt="PLUNK">
+<img src="docs/img/knot.webp" width="104" alt="KNOT"> <img src="docs/img/ink.webp" width="104" alt="INK"> <img src="docs/img/turbo.webp" width="104" alt="TURBO"> <img src="docs/img/tilt.webp" width="104" alt="TILT">
 </p>
 
 **The full guide is at [jakehandy.com/h1](https://jakehandy.com/h1).** It covers every instrument's
@@ -104,10 +130,8 @@ knobs and algorithms, the settings pages, loop and step recording, and FAQs.
 | **LAVA** | wavefolder bass | FOLD, HEAT, LEAN, SUB |
 | **KNOT** | additive bells | BLOOM, RING, TWIST, WARP |
 | **INK** | gliding lead | SLIDE, SHAKE, PRESS, DRY |
-| **BARD** | medieval, from recordings of real instruments: lute, harp, psaltery, gurdy, rebec, shawm, bagpipe, organ, over a drone | DRONE, COURSE, BITE, AGE |
 | **TURBO** | eighties synths, a little tape-warped | CHORUS, TAPE, GLARE, DRIVE |
 | **TILT** | electronic drum kits, 8-bit first, on a pinball table that is a drum kit: the kick is the flippers, the snare and toms are the bumpers, the crash fires the plunger | TUNE, DECAY, BOUNCE, BITS |
-| **PLUNK** | drum kits of recorded hits: gong, bells, darbuka, congas, timpani, anvil; a steel tongue drum in the grass of a garden in the rain, by a stone lantern | TUNE, DECAY, WIND, STORM |
 
 <p>
 <img src="docs/img/page.png" width="200" alt="A settings page: four columns, one per knob"> <img src="docs/img/step.png" width="200" alt="A step pattern, the notches along the bottom"> <img src="docs/img/hud.png" width="200" alt="TIDE with the knob strip pinned">
@@ -387,7 +411,7 @@ fm1-browser-simulator, to the guide site.
 
 ## Licence
 
-h1 is [MIT](LICENSE). The recordings BARD, TWANG and PLUNK are built on are public domain (CC0); [docs/SAMPLES.md](docs/SAMPLES.md) credits each one.
+h1 is [MIT](LICENSE). The recordings TWANG is built on are public domain (CC0); [docs/SAMPLES.md](docs/SAMPLES.md) credits each one.
 
 The firmware package also contains [fm1-base](https://github.com/charlesvestal/fm1-base) by
 Charles Vestal and [felucca-bsp](https://github.com/hugelton/felucca-bsp), which come from

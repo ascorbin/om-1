@@ -118,6 +118,26 @@ void h1_loop_saved(void);
  * in the same record, so they keep while the loop plays (the state waits for silence). h1_loop_load takes the two
  * together and the loop's alone; dirty() moves with the song too, and h1_song is called with h1_loop for a save. */
 #define H1_SONG_MAX 2352u
+/* OM-1: SONGS, eight slots that each keep a whole recording: the loop, the song and h1_song's sequel, every
+ * instrument's settings, the tempo and the keys. The port keeps the records. h1_slot_ask: the slot the song in hand is to
+ * be put away for (-1 none; the one it is in: put away and go on; *copy: it is to be written there too, and stays).
+ * The core has stopped the sequencer by then. h1_rec_size and h1_rec_read give the song in hand as bytes, the same
+ * bytes until something is recorded or a knob is turned (hands are off until done); h1_rec_empty: there is nothing in it.
+ * h1_rec_load takes a record's bytes, at any address, or 0 for an empty slot, and makes `slot` the one in hand. */
+#define H1_NSLOTS 8
+#define H1_SLOT_META 24u                         /* what the screen shows of a slot; [0] 0: nothing in it */
+#define H1_REC_MAX 21000u
+int h1_slot(void);
+int h1_slot_ask(int *copy);
+void h1_slot_meta(uint8_t m[H1_SLOT_META]);      /* of the song in hand */
+void h1_slot_told(int slot, const uint8_t *m);   /* the port tells of a slot (0: empty) */
+void h1_slot_done(int ok);                       /* 0: it could not be put away, and nothing was changed */
+uint32_t h1_rec_size(void);
+void h1_rec_read(uint32_t at, uint8_t *to, uint32_t n);
+int h1_rec_empty(void);
+int h1_rec_load(const uint8_t *b, uint32_t n, int slot);
+void h1_slot_take(int slot);                     /* the song in hand is that slot's from now on (a copy) */
+int h1_songs(void);                              /* 1 while SONGS is up instead of an instrument */
 const void *h1_song(uint32_t *size);
 uint32_t h1_loop_gen(void);                     /* moves whenever what is recorded changes */
 int h1_loop_room(void);                          /* notes that still fit in the loop (0: full) */

@@ -6,8 +6,10 @@
  *   K3 VIBE    vibrato on the voices that are held, tremolo on those that are struck
  *   K4 CHORUS  the eighties: two slow copies, one to each side
  *
- * The picture is a small keyboard in cavalier projection: its front face as it is, its depth at 45 degrees. The
- * keys go down as they are played, its four knobs stand where the FM-1's do, and its screen shows the sound.
+ * The picture is the FM-1 itself in the round (solid.h), its keys going down as they are played, its knobs where the
+ * hand has them and the sound on its display. Each voice makes something else of it: rings of sound round it, a
+ * loudspeaker, a horn, bells behind it, bars and mallets, a harmonica's holes, a lid that jumps off its strings, a
+ * harp's arm, a mouth that sings.
  *
  * The envelopes, the levels' scaling and the algorithm table follow Google's music-synthesizer-for-android (msfa)
  * and its version in Dexed, Copyright 2012 Google Inc., 2017 Pascal Gauthier, Apache License 2.0: here written anew
@@ -15,6 +17,7 @@
 #include "internal.h"
 #include "dsp.h"
 #include "orig_voices.h"
+#include "solid.h"
 
 /* ---- sound ------------------------------------------------------------------------------ */
 typedef struct DxOp {
@@ -25,8 +28,9 @@ typedef struct DxOp {
     int16_t out;                 /* the level it plays at: output level, key scaling, velocity (256 a doubling) */
     uint8_t rs, ix;              /* the key's rate scaling; the stage, 0..3, 4: at its end */
 } DxOp;
-typedef struct DxVoice { DxOp op[6]; f32 fb0, fb1; uint8_t voice, off; } DxVoice;
+typedef struct DxVoice { DxOp op[6]; f32 fb0, fb1, low; uint8_t voice, off; } DxVoice;
 static DxVoice dx[NVOICE];
+#define OV(a) ((uint32_t)(a) < NALGO ? (a) : 0)   /* a voice for each algorithm, all nine */
 
 #define V_ALG 110
 /* in bus << 4 | out bus (0: the output), 4: added to what is there, 0xC0: the operator that feeds back */
@@ -94,14 +98,14 @@ static f32 lfo_ph, cho_ph;
 static f32 lfo_hz(int s) { return s < 1 ? 0.0625f : 0.17f * exp2fx((f32)s * (1.0f / 15.0f)); }   /* (35: a shade under 1, 99: 16) */
 
 /* struck or held: which kind of VIBE suits it */
-static const uint8_t HELD[NALGO] = {0, 0, 1, 0, 0, 1, 0, 0, 0};
+static const uint8_t HELD[NALGO] = {0, 0, 1, 0, 0, 1, 0, 0, 1};
 
 static void orig_block(const Blk *b)
 {
-    const uint8_t *p = ORIG_VOICE[b->algo & 7];
+    const uint8_t *p = ORIG_VOICE[OV(b->algo)];
     f32 x = b->k[0] * 2.0f - 1.0f, v = b->k[2];
-    int held = HELD[b->algo & 7];
-    G.algo = b->algo & 7;
+    int held = HELD[OV(b->algo)];
+    G.algo = OV(b->algo);
     G.bright = x < 0.0f ? x * 5.0f : x * 1.5f;           /* doublings: up a little, down to nearly sines */
     if (absf(x) < 0.011f) G.bright = 0.0f;
     x = b->k[1] * 2.0f - 1.0f;
@@ -120,12 +124,12 @@ static void orig_block(const Blk *b)
 static void orig_note(Voice *v, const Blk *b)
 {
     DxVoice *d = &dx[v->idx & (NVOICE - 1)];
-    const uint8_t *p = ORIG_VOICE[b->algo & 7], *a = ALG[p[V_ALG] & 31];
+    const uint8_t *p = ORIG_VOICE[OV(b->algo)], *a = ALG[p[V_ALG] & 31];
     int k, note = iclamp(v->note + p[117] - 24, 0, 127), vel = VEL_LEV[v->vel >> 1] - 239;
     f32 lf = ((f32)note - 69.0f) * (1.0f / 12.0f) + 8.7813597f, det = 0.0209f / 7.0f * exp2fx(-0.396f * 1.442695f * lf) * lf;
-    d->voice = (uint8_t)(b->algo & 7);
+    d->voice = (uint8_t)(OV(b->algo));
     d->off = 0;
-    d->fb0 = d->fb1 = 0.0f;
+    d->fb0 = d->fb1 = d->low = 0.0f;
     for (k = 0; k < 6; k++, p += 17) {
         DxOp *o = &d->op[k];
         int s = p[13] >> 2 & 7, r = iclamp(note / 3 - 7, 0, 31), c = p[15] >> 1 & 31;
@@ -246,6 +250,14 @@ static void orig_render(Voice *v, const Blk *b, f32 *out, int n)
         }
         has |= 1 << ob;
     }
+    if (d->voice == 8) {                         /* VOICE 5 beats against itself at a few hertz: not heard, only loud */
+        f32 low = d->low;
+        for (i = 0; i < n; i++) {
+            low += (out[i] - low) * 0.006f;
+            out[i] -= low;
+        }
+        d->low = low;
+    }
     if (d->off && alive < 3.0f && v->stage == 4)
         v->env = 0.0f;                           /* every carrier has died away: the voice is free (synth.c) */
 }
@@ -281,132 +293,419 @@ static void orig_post(const Blk *b, f32 *l, f32 *r, int n)
 }
 
 /* ---- picture ---------------------------------------------------------------------------- */
-#define KX 20.0f                                 /* the keyboard's near left corner on the screen */
-#define KY 162.0f
-#define KW 9.0f                                  /* a white key: wide, long, and its front's height */
-#define KL 46.0f
-#define KH 9.0f
-#define NW 16
-static const int8_t WHITE_OF[27] = {0, -1, 1, -2, 2, -3, 3, 4, -5, 5, -6, 6, 7, -8, 8, -9, 9, -10, 10, 11, -12, 12, -13, 13, 14, -15, 15};
-                                                 /* F3 up: a white key's place, or minus the place left of a black one, + 1 */
-static f32 kd[27], kdv[27], hit_o, bob, bobv;
+static f32 kd[13], o_ring[5], o_hit, o_amp, o_clk, o_tap, mal_x[2], mal_h[2];
 static uint32_t seen_o;
+#define BLACKS 0x54Au                            /* C# D# F# G# A# */
+#define BLK(i) ((int)(BLACKS >> (i) & 1u))
 
-/* x along the front, y up, z away: cavalier, the depth going off at 45 degrees */
-static f32 px(f32 x, f32 z) { return KX + x + z * 0.62f; }
-static f32 py(f32 y, f32 z) { return KY + bob - y - z * 0.62f; }
+static f32 scope_at(const Vis *vis, int i)       /* the sound, -1..1, 34 points of it across the display */
+{
+    return vis->scope ? clampf(vis->scope[(vis->scope_pos + i * 14) & (SCOPE_N - 1)] * 2.9f, -1.0f, 1.0f) : 0.0f;
+}
 
-static APART void quad(const f32 *q, f32 fill, f32 w, f32 a)
+static APART void o_screen(const Vis *vis, f32 x, f32 z, f32 w, f32 h)
 {
-    g_mode(G_PAINT);
-    g_fill(q, 4, fill);
-    g_poly(q, 4, 1, w, a);
-    g_mode(G_MAX);
+    P2 o = {0.0f, 0.0f};
+    int i;
+    sd_rrect(x, z, w, h, 6.0f, 2);
+    sd_ext(0.0f, 1.5f, 0.0f, 0.0f, 2.0f, 1.0f);
+    for (i = 0; i < 24; i++) {
+        P2 p = sd_pt(x - w * 0.42f + (f32)i * w * (0.84f / 23.0f), 1.5f, z - scope_at(vis, i) * h * 0.33f);
+        if (i)
+            g_line(o.x, o.y, p.x, p.y, 2.1f, 1.0f);
+        o = p;
+    }
 }
-static APART void q_front(f32 x, f32 y, f32 z, f32 w, f32 h, f32 fill, f32 lw, f32 a)
+
+static APART void o_knob(const Vis *vis, int i, f32 x, f32 z, f32 r, f32 top)
 {
-    f32 q[8] = {px(x, z), py(y, z), px(x + w, z), py(y, z), px(x + w, z), py(y + h, z), px(x, z), py(y + h, z)};
-    quad(q, fill, lw, a);
+    f32 t = (vis->k[i] - 0.5f) * 0.75f, s = SN(t), c = CS(t);
+    sd_circ(x, z, r, 12);
+    sd_ext(0.0f, 10.0f, 0.05f, top + 0.1f, 2.0f, 1.0f);
+    sd_line(x + s * 1.5f, 10.0f, z - c * 1.5f, x + s * r * 0.88f, 10.0f, z - c * r * 0.88f, 2.6f, 1.0f);
 }
-/* a top that may slope: y0 at its near edge, y1 at its far one */
-static APART void q_top(f32 x, f32 y0, f32 z0, f32 w, f32 y1, f32 z1, f32 fill, f32 lw, f32 a)
+
+static f32 key_x(int i)
 {
-    f32 q[8] = {px(x, z0), py(y0, z0), px(x + w, z0), py(y0, z0), px(x + w, z1), py(y1, z1), px(x, z1), py(y1, z1)};
-    quad(q, fill, lw, a);
+    int w = 0, k;
+    for (k = 0; k < i; k++)
+        w += !BLK(k);
+    return -65.5f + ((f32)w - (BLK(i) ? 0.5f : 0.0f)) * 18.7f;
 }
-static APART void q_side(f32 x, f32 z0, f32 z1, f32 y0, f32 yn, f32 yf, f32 fill, f32 lw, f32 a)
+
+static APART void o_keys(f32 side)
 {
-    f32 q[8] = {px(x, z0), py(y0, z0), px(x, z1), py(y0, z1), px(x, z1), py(yf, z1), px(x, z0), py(yn, z0)};
-    quad(q, fill, lw, a);
+    int row, i;
+    for (row = 0; row < 2; row++)
+        for (i = 0; i < 13; i++) {
+            int b = BLK(i);
+            f32 d = kd[i];
+            if (b != (row == 0))
+                continue;
+            sd_rrect(key_x(i), b ? 8.5f : 31.5f, b ? 12.5f : 14.5f, b ? 17.0f : 23.0f, b ? 6.2f : 7.0f, 3);
+            sd_ext(0.0f, 4.5f * (1.0f - d) + 0.4f, side, b ? 0.10f + 0.81f * d : 0.30f + 0.63f * d, 1.7f, 1.0f);
+        }
+}
+
+static APART void o_name(f32 x)                  /* "OM-1", lying on the case */
+{
+    static const uint8_t S[15][4] = {            /* (in twentieths) */
+        {3, 0, 11, 0}, {11, 0, 14, 4}, {14, 4, 14, 16}, {14, 16, 11, 20}, {11, 20, 3, 20}, {3, 20, 0, 16}, {0, 16, 0, 4}, {0, 4, 3, 0},
+        {20, 20, 20, 0}, {20, 0, 28, 11}, {28, 11, 36, 0}, {36, 0, 36, 20}, {43, 10, 52, 10}, {58, 4, 63, 0}, {63, 0, 63, 20}};
+    int i;
+    for (i = 0; i < 15; i++)
+        sd_line(x + (f32)S[i][0] * 0.32f, 0.0f, -7.2f + (f32)S[i][1] * 0.32f, x + (f32)S[i][2] * 0.32f, 0.0f,
+                -7.2f + (f32)S[i][3] * 0.32f, 1.7f, 1.0f);
+}
+
+/* the plain layout: the display, four knobs in a row, three buttons and the name */
+static APART void o_top(const Vis *vis, int screen)
+{
+    int i;
+    if (screen)
+        o_screen(vis, -49.0f, -23.0f, 38.0f, 36.0f);
+    for (i = 0; i < 4; i++)
+        o_knob(vis, i, -6.0f + (f32)i * 22.0f, -32.0f, 7.6f, 0.0f);
+    for (i = 0; i < 3; i++) {
+        sd_rrect(-4.0f + (f32)i * 20.0f, -11.0f, 14.0f, 8.0f, 3.0f, 2);
+        sd_ext(0.0f, 2.0f, 0.05f, 0.06f + (i ? 0.0f : 0.7f * o_tap), 1.4f, 0.9f);
+    }
+    o_name(55.0f);
+}
+
+/* a wave that runs up from the case: ring k's outline at y, wider and thinner as it goes */
+static APART void o_wave(f32 x, f32 z, f32 r0, f32 grow, f32 rise, f32 y, f32 w)
+{
+    int k;
+    for (k = 0; k < 5; k++)
+        if (o_ring[k] > 0.05f) {
+            f32 u = 1.0f - o_ring[k];
+            sd_circ(x, z, r0 + u * grow, 24);
+            sd_loop(y + u * rise, w * o_ring[k], 0.75f * o_ring[k]);
+        }
+}
+
+enum { EPIANO, BASS1, BRASS1, TUBES, MARIMBA1, HARMONICA1, CLAV1, HARP1, VOICE5 };
+
+static APART void o_clav(void)                   /* the case opened: its floor and the strings in it */
+{
+    int i, k;
+    sd_rrect(0.0f, 0.0f, 161.5f, 100.0f, 17.0f, 4);
+    sd_ext(-24.0f, -14.0f, 0.14f, 0.04f, 2.6f, 1.0f);
+    for (i = 0; i < 13; i++) {
+        f32 x = key_x(i), d = kd[i], w = d * 2.6f;
+        P2 o = sd_pt(x, -13.0f, -42.0f);
+        int n = d > 0.05f ? 8 : 1;               /* (one at rest is a straight line) */
+        for (k = 1; k <= n; k++) {
+            f32 u = (f32)k / (f32)n;
+            P2 p = sd_pt(x + w * SN(u * 1.5f + o_clk * 9.0f + (f32)i * 0.16f) * SN(u * 0.5f), -13.0f, -42.0f + u * 84.0f);
+            g_line(o.x, o.y, p.x, p.y, 1.2f + d, 0.45f + 0.55f * d);
+            o = p;
+        }
+    }
+    sd.yo = 8.0f + 17.0f * minf(1.2f, o_hit);
+    sd_rrect(0.0f, 0.0f, 161.5f, 100.0f, 17.0f, 4);
+    sd_ext(-6.0f, 0.0f, 0.14f, 0.0f, 2.6f, 1.0f);
+}
+
+static APART void o_harmonica(void)              /* two rows of holes along the front, and the breath from them */
+{
+    int r, i, k;
+    for (r = 0; r < 2; r++)
+        for (i = 0; i < 8; i++) {
+            static const uint8_t W[8] = {0, 2, 4, 5, 7, 9, 11, 12};
+            f32 x = -59.5f + (f32)i * 17.0f, y = -10.0f - (f32)r * 12.0f, d = kd[W[i]], q[8];
+            static const int8_t C[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
+            if (r && i < 7 && BLK(W[i] + 1))
+                d = maxf(d, kd[W[i] + 1]);
+            for (k = 0; k < 4; k++) {
+                P2 p = sd_pt(x + 5.5f * (f32)C[k][0], y + 3.8f * (f32)C[k][1], 50.0f);
+                q[2 * k] = p.x;
+                q[2 * k + 1] = p.y;
+            }
+            g_mode(G_PAINT);
+            g_fill(q, 4, 0.95f * d);
+            g_mode(G_MAX);
+            g_poly(q, 4, 1, 1.6f, 1.0f);
+            if (d > 0.1f)
+                for (k = 0; k < 3; k++) {
+                    f32 u = fractf((f32)k * 0.33f + o_clk * 1.6f + (f32)i * 0.21f);
+                    sd_line(x + (f32)(k - 1) * 3.0f, y, 60.0f + u * 20.0f, x + (f32)(k - 1) * 7.0f, y - 2.0f, 72.0f + u * 34.0f, 1.6f, d * (1.0f - u));
+                }
+        }
+}
+
+static APART void o_horn(void)                   /* a bell that opens out of the panel */
+{
+    P2 a[2][8];
+    f32 y = 0.0f, r = 0.0f, fl = 17.0f * (1.0f + 0.25f * o_hit);
+    int k, s;
+    for (k = 0; k <= 7; k++) {
+        f32 u = (f32)k * (1.0f / 7.0f);
+        r = 5.0f + fl * u * u * u + 2.0f * u;
+        y = u * 42.0f;
+        a[0][k] = sd_pt(50.0f + sd.m[0][0] * r, y, -22.0f + sd.m[0][2] * r);
+        a[1][k] = sd_pt(50.0f - sd.m[0][0] * r, y, -22.0f - sd.m[0][2] * r);
+        if (k < 7) {                             /* (its bands, bottom to top, each hiding the one under it) */
+            sd_circ(50.0f, -22.0f, r, 10);
+            sd_ext(y, y + 6.0f, 0.10f + 0.05f * (f32)(k & 1), 0.05f, 1.6f, k ? 0.0f : 1.0f);
+        }
+    }
+    for (s = 0; s < 2; s++)
+        for (k = 0; k < 7; k++)
+            g_line(a[s][k].x, a[s][k].y, a[s][k + 1].x, a[s][k + 1].y, 2.2f, 1.0f);
+    sd_circ(50.0f, -22.0f, r, 20);
+    sd_ext(y, y, 0.0f, 0.03f + 0.5f * o_hit, 2.6f, 1.0f);
+    sd_circ(50.0f, -22.0f, r * 0.45f, 14);
+    sd_ext(y - 3.0f, y - 3.0f, 0.0f, 0.0f, 1.5f, 0.8f);
+}
+
+static APART void o_marimba(f32 dt)
+{
+    int row, i, k, n = 0, tgt[2] = {-1, -1};
+    for (row = 0; row < 2; row++)
+        for (i = 0; i < 13; i++) {
+            int b = BLK(i);
+            f32 x = key_x(i), d = kd[i], l = (b ? 22.0f : 36.0f) - (f32)i * 0.9f, up = 2.0f * (1.0f - d);
+            if (b != (row == 0))
+                continue;
+            sd_rrect(x, b ? -4.0f : 28.0f - (f32)i * 0.2f, b ? 12.0f : 15.5f, l, 3.0f, 1);
+            sd_ext(1.5f + up, 5.0f + up, 0.0f, (b ? 0.10f : 0.28f) + 0.65f * d, 1.7f, 1.0f);
+            if (!b) {
+                P2 p = sd_pt(x, 5.0f + up, 28.0f + l * 0.33f);
+                g_disc(p.x, p.y, 1.2f, 1.0f);
+            }
+        }
+    for (i = 0; i < 13 && n < 2; i++)
+        if (kd[i] > 0.3f)
+            tgt[n++] = i;
+    for (k = 0; k < 2; k++) {                    /* two mallets, over to what is struck */
+        f32 z = tgt[k] >= 0 && BLK(tgt[k]) ? -2.0f : 26.0f, out = k ? 14.0f : -14.0f;
+        P2 p;
+        if (tgt[k] >= 0) {
+            mal_x[k] = to_ease(mal_x[k], key_x(tgt[k]), 30.0f, dt);
+            mal_h[k] = to_ease(mal_h[k], 9.0f, 40.0f, dt);
+        } else
+            mal_h[k] = to_ease(mal_h[k], 30.0f, 10.0f, dt);
+        sd_line(mal_x[k], mal_h[k], z, mal_x[k] * 1.1f + out, mal_h[k] + 34.0f, z + 52.0f, 2.6f, 1.0f);
+        p = sd_pt(mal_x[k], mal_h[k], z);
+        g_mode(G_PAINT);
+        g_disc(p.x, p.y, 6.0f, 0.55f);
+        g_mode(G_MAX);
+        g_ring(p.x, p.y, 6.0f, 2.0f, 1.0f);
+    }
+}
+
+static f32 arm(f32 u) { return 86.0f - 46.0f * u + 10.0f * SN(u * 0.9f); }
+static APART void o_harp(void)                   /* the arm, and a string to it from every key */
+{
+    P2 o = {0.0f, 0.0f};
+    int i, k;
+    for (i = 0; i <= 12; i++) {
+        f32 u = (f32)i * (1.0f / 12.0f);
+        P2 p = sd_pt(-72.0f + u * 144.0f, arm(u), -6.0f);
+        if (i)
+            g_line(o.x, o.y, p.x, p.y, 4.4f, 1.0f);
+        o = p;
+    }
+    sd_line(-72.0f, 0.0f, -6.0f, -72.0f, 86.0f, -6.0f, 4.4f, 1.0f);
+    sd_line(72.0f, 0.0f, -6.0f, 72.0f, arm(1.0f), -6.0f, 2.4f, 1.0f);
+    for (i = 0; i < 13; i++) {
+        f32 x = key_x(i), top = arm((x + 72.0f) * (1.0f / 144.0f)), d = kd[i];
+        int n = d > 0.05f ? 8 : 1;
+        o = sd_pt(x, 1.0f, -2.0f);
+        for (k = 1; k <= n; k++) {
+            f32 u = (f32)k / (f32)n;
+            P2 p = sd_pt(x + 3.4f * d * SN(u * 0.5f) * SN(o_clk * 8.0f + (f32)i * 0.37f + u), 1.0f + (top - 1.0f) * u, -2.0f - 4.0f * u);
+            g_line(o.x, o.y, p.x, p.y, 1.1f + 1.2f * d, 0.5f + 0.5f * d);
+            o = p;
+        }
+    }
+}
+
+/* VOICE 5: a mouth stands behind the keys and sings: it opens with the sound, wide for a high note and round for a
+ * low one, and its breath comes out in rings */
+#define LIPN 26
+static APART void lip(f32 rx, f32 ry, f32 bow, f32 z, f32 fill, f32 w, f32 a)
+{
+    f32 q[2 * LIPN];
+    int i;
+    for (i = 0; i < LIPN; i++) {
+        f32 t = (f32)i * (1.0f / (f32)LIPN), c = CS(t), s = SN(t), ac = absf(c);
+        f32 y = ry * s * (s > 0.0f ? 1.0f - 0.22f * ac : 1.12f - 0.20f * ac);
+        P2 p;
+        if (s > 0.0f)                            /* the upper lip dips in the middle */
+            y -= bow * maxf(0.0f, 1.0f - ac * 3.2f);
+        p = sd_pt(rx * c, 60.0f + y, z);
+        q[2 * i] = p.x;
+        q[2 * i + 1] = p.y;
+    }
+    if (fill >= 0.0f) {
+        g_mode(G_PAINT);
+        sd_fill(q, LIPN, fill);
+        g_mode(G_MAX);
+    }
+    if (w > 0.0f)
+        g_poly(q, LIPN, 1, w, a);
+}
+static APART void o_mouth(const Vis *vis)
+{
+    f32 open = sat(0.07f + 0.95f * o_amp + 0.45f * o_hit), hi = sat((vis->last_pitch - 48.0f) * (1.0f / 36.0f));
+    f32 rx = 50.0f + 9.0f * hi - 13.0f * open * (1.0f - hi), ry = 13.0f + 24.0f * open, ix = rx - 13.0f, iy = maxf(ry - 12.0f, 1.0f);
+    int k;
+    lip(rx, ry, 5.0f, -38.0f, 0.30f + 0.25f * o_hit, 3.0f, 1.0f);
+    lip(ix, iy, 1.5f * open, -38.0f, 0.0f, 2.2f, 1.0f);
+    if (iy > 7.0f) {
+        f32 t = iy * 0.80f, tw = ix * 0.62f, h = minf(7.0f, iy * 0.34f);
+        g_mode(G_PAINT);                         /* the teeth, and the tongue */
+        sd_quad(sd_pt(-tw, 60.0f + t, -38.0f), sd_pt(tw, 60.0f + t, -38.0f), sd_pt(tw * 1.12f, 60.0f + t - h, -38.0f), sd_pt(-tw * 1.12f, 60.0f + t - h, -38.0f), 0.95f);
+        g_mode(G_MAX);
+        for (k = -2; k <= 2; k++) {
+            P2 a = sd_pt((f32)k * tw * 0.36f, 60.0f + t, -38.0f), b = sd_pt((f32)k * tw * 0.38f, 60.0f + t - h, -38.0f);
+            g_mode(G_PAINT);
+            g_line(a.x, a.y, b.x, b.y, 1.2f, 0.0f);
+            g_mode(G_MAX);
+        }
+        {
+            P2 a = sd_pt(0.0f, 60.0f - iy * 0.62f, -38.0f), b = sd_pt(ix * 0.5f, 60.0f - iy * 0.62f, -38.0f);
+            g_ellipse(a.x, a.y, absf(b.x - a.x), iy * 0.36f, 0.0f, 0.45f);
+        }
+    }
+    for (k = 0; k < 5; k++)
+        if (o_ring[k] > 0.05f) {
+            f32 u = 1.0f - o_ring[k];
+            lip(ix + 78.0f * u, iy + 62.0f * u, 0.0f, -38.0f + 40.0f * u, -1.0f, 0.8f + 2.6f * o_ring[k], 0.85f * o_ring[k]);
+        }
 }
 
 static SMALL void orig_draw(const Vis *vis)
 {
-    f32 dt = vis->dt, w = KW * (f32)NW, want[27] = {0}, zb = KL + 4.0f, zp = zb + 42.0f, hp = 24.0f;
-    int i, k;
+    f32 dt = vis->dt, s5, s10, hit = 0.0f, side, tp;
+    int i, k, v = iclamp(vis->algo, 0, 8), down[13] = {0};
     if (vis->fresh) {
         seen_o = vis->notes;
-        for (i = 0; i < 27; i++)
-            kd[i] = kdv[i] = 0.0f;
-        hit_o = bob = bobv = 0.0f;
+        for (i = 0; i < 13; i++) kd[i] = 0.0f;
+        for (i = 0; i < 5; i++) o_ring[i] = 0.0f;
+        o_hit = o_amp = o_clk = o_tap = 0.0f;
+        mal_x[0] = -20.0f; mal_x[1] = 30.0f;
+        mal_h[0] = mal_h[1] = 30.0f;
     }
+    o_clk += dt;
+    if (o_clk > 1000.0f) o_clk -= 1000.0f;       /* (the sways' whole periods) */
     if (vis->notes != seen_o) {
         seen_o = vis->notes;
-        hit_o = 1.0f;
-        bobv += 26.0f;
+        hit = 1.0f;
+        for (k = 0; k < 5; k++)
+            if (o_ring[k] <= 0.0f || k == 4) {
+                o_ring[k] = 1.0f;
+                break;
+            }
     }
-    hit_o = maxf(0.0f, hit_o - dt * 2.5f);
-    spring_z(&bob, &bobv, 0.0f, 24.0f, 0.35f, dt);
-    for (i = 0; i < NVOICE; i++)                 /* the keys held, folded into the two octaves there are */
+    for (k = 0; k < 5; k++)
+        o_ring[k] = maxf(0.0f, o_ring[k] - dt * 0.9f);
+    o_hit = maxf(hit, o_hit * exp2fx(-6.5f * dt));
+    o_amp = to_ease(o_amp, sat(vis->level * 2.4f), 16.0f, dt);
+    o_tap = to_ease(o_tap, vis->beat < 0.4f ? 1.0f : 0.0f, 20.0f, dt);
+    for (i = 0; i < NVOICE; i++)                 /* the keys held, folded into the one octave there is */
         if (vis->v[i].on && vis->v[i].gate) {
-            k = vis->v[i].note - 53;
-            while (k < 0) k += 12;
-            while (k > 26) k -= 12;
-            want[k] = 1.0f;
+            k = vis->v[i].note % 24;
+            down[k > 12 ? k - 12 : k] = 1;
         }
-    for (i = 0; i < 27; i++)
-        spring_z(&kd[i], &kdv[i], want[i], 42.0f, 0.75f, dt);
+    for (i = 0; i < 13; i++)
+        kd[i] = to_ease(kd[i], (f32)down[i], down[i] ? 42.0f : (v == TUBES || v == HARP1 ? 5.5f : 26.0f), dt);
 
-    g_line(px(24.0f, 12.0f), py(-14.0f, 12.0f), px(w - 24.0f, 12.0f), py(-46.0f, 12.0f) - bob, 2.4f, 0.6f);   /* the stand */
-    g_line(px(w - 24.0f, 12.0f), py(-14.0f, 12.0f), px(24.0f, 12.0f), py(-46.0f, 12.0f) - bob, 2.4f, 0.6f);
-
-    /* the case: its panel behind the keys, sloping up to the back, then its right side and its front */
-    q_front(-6.0f, KH, zb, w + 12.0f, hp - KH, 0.0f, 1.6f, 0.7f);
-    q_top(-6.0f, hp, zb, w + 12.0f, hp + 5.0f, zp, 0.05f, 2.2f, 1.0f);
-    q_side(w + 6.0f, zb, zp, -12.0f, hp, hp + 5.0f, 0.0f, 2.2f, 1.0f);
-    q_side(w + 6.0f, 0.0f, zb, -12.0f, KH - 1.0f, KH - 1.0f, 0.0f, 2.2f, 1.0f);
-
-    {   /* on the panel: a screen with the sound going by, and the four knobs */
-        f32 z0 = zb + 9.0f, z1 = zp - 8.0f, lx = 0.0f, ly = 0.0f;
-        q_top(4.0f, hp + 1.2f, z0, 52.0f, hp + 4.0f, z1, 0.0f, 1.4f, 0.8f);
-        for (i = 0; i <= 24; i++) {
-            f32 s = vis->scope ? vis->scope[(vis->scope_pos + i * 14) & (SCOPE_N - 1)] : 0.0f, z = zb + 21.0f + clampf(s * 26.0f, -9.0f, 9.0f);
-            f32 x = px(7.0f + (f32)i * 1.95f, z), y = py(hp + 2.6f, z);
-            if (i)
-                g_line(lx, ly, x, y, 1.5f, 1.0f);
-            lx = x; ly = y;
-        }
-        for (i = 0; i < 4; i++) {
-            f32 cx = px(72.0f + (f32)i * 19.0f, zb + 21.0f), cy = py(hp + 3.0f, zb + 21.0f), t = 0.375f + 0.75f * vis->k[i];
-            g_mode(G_PAINT);
-            g_ellipse(cx, cy, 8.0f, 6.0f, 0.0f, 0.0f);
-            g_ellipse(cx, cy, 8.0f, 6.0f, 1.5f, 0.8f);
-            g_mode(G_MAX);
-            g_ellipse(cx, cy - 4.0f, 6.0f, 4.4f, 1.8f, 1.0f);
-            g_line(cx, cy - 4.0f, cx + 6.0f * cos_turns(t), cy - 4.0f + 4.4f * sin_turns(t), 1.8f, 1.0f);
+    s5 = SN(o_clk * 0.2f);
+    s10 = SN(o_clk * 0.1f);
+#define T(rad) ((rad) * (1.0f / H1_TAU))
+    switch (v) {
+    default: sd_cam(T(-0.42f + 0.06f * s5), T(0.74f), 0.0f, 470.0f, 120.0f, 108.0f); break;
+    case BASS1: sd_cam(T(0.07f * s10), T(0.76f), 0.0f, 340.0f, 120.0f, 122.0f + 5.0f * o_hit); sd.s[1] = 1.0f - 0.3f * o_hit; break;
+    case BRASS1: sd_cam(T(0.6f * s10 + 0.15f), T(0.70f), 0.0f, 470.0f, 118.0f, 128.0f); break;
+    case TUBES: sd_cam(T(-0.30f + 0.10f * s5), T(0.52f), 0.0f, 480.0f, 120.0f, 142.0f); break;
+    case MARIMBA1: sd_cam(T(0.30f + 0.10f * s5), T(0.86f), 0.0f, 430.0f, 120.0f, 108.0f); break;
+    case HARMONICA1: sd_cam(T(0.40f * s5), T(0.42f), T(0.05f * s5), 400.0f, 120.0f, 112.0f); break;
+    case CLAV1: sd_cam(T(-0.38f + 0.08f * s10), T(0.62f), 0.0f, 470.0f, 120.0f, 122.0f); break;
+    case HARP1: sd_cam(T(0.34f + 0.10f * s10), T(0.44f), 0.0f, 480.0f, 120.0f, 150.0f); break;
+    case VOICE5: sd_cam(T(0.24f * s5), T(0.50f), T(0.06f * s5), 470.0f, 120.0f, 148.0f - 4.0f * o_hit); break;
+    }
+#undef T
+    side = v == BRASS1 || v == HARP1 || v == TUBES || v == VOICE5 ? 0.17f : 0.0f;
+    tp = v == BRASS1 ? 0.08f : 0.0f;
+    if (v == EPIANO)
+        for (k = 0; k < 5; k++)
+            if (o_ring[k] > 0.05f) {
+                f32 u = 1.0f - o_ring[k];
+                sd_rrect(0.0f, 0.0f, 170.0f + u * 90.0f, 108.0f + u * 90.0f, 20.0f + u * 30.0f, 4);
+                sd_loop(-22.0f, 1.0f + 3.0f * o_ring[k], 0.8f * o_ring[k]);
+            }
+    if (v == CLAV1)
+        o_clav();
+    else {
+        sd_rrect(0.0f, 0.0f, 161.5f, 100.0f, 17.0f, 5);
+        sd_ext(v == HARMONICA1 ? -32.0f : -22.0f, 0.0f, side, tp, 2.8f, 1.0f);
+        if (tp <= 0.0f) {
+            sd_rrect(0.0f, 0.0f, 153.0f, 91.5f, 13.0f, 3);
+            sd_loop(0.1f, 1.0f, 0.35f);
         }
     }
-
-    /* the white keys, left to right: each stands before the right side of the one on its left */
-    for (i = 0; i < 27; i++) {
-        f32 x, d;
-        if (WHITE_OF[i] < 0)
-            continue;
-        x = (f32)WHITE_OF[i] * KW;
-        d = clampf(kd[i], -0.1f, 1.2f);
-        q_side(x + KW, 0.0f, KL, -2.0f, KH - 6.0f * d, KH, 0.0f, 1.2f, 0.55f);
-        q_top(x, KH - 6.0f * d, 0.0f, KW, KH, KL, 0.8f * sat(d), 1.4f, 0.9f);
-        q_front(x, -2.0f, 0.0f, KW, KH + 2.0f - 6.0f * d, 0.55f * sat(d), 1.4f, 0.9f);
+    switch (v) {
+    default: o_top(vis, 1); break;
+    case BASS1:                                  /* a loudspeaker for a display */
+        for (k = 0; k < 4; k++) {
+            f32 y = k ? 2.0f + o_hit * ((f32)k * 2.6f + 3.0f) : 0.0f;
+            sd_circ(-47.0f, -22.0f, 24.0f - (f32)k * 5.6f + (k ? o_hit * 1.5f : 0.0f), k < 2 ? 22 : 14);
+            sd_ext(y, y, 0.0f, k == 3 ? 0.7f : 0.08f + 0.1f * (f32)k, k ? 1.6f : 2.4f, 1.0f);
+        }
+        o_wave(-47.0f, -22.0f, 24.0f, 70.0f, 46.0f, 20.0f, 2.2f);
+        o_top(vis, 0);
+        break;
+    case BRASS1:
+        o_screen(vis, -45.0f, -24.0f, 46.0f, 36.0f);
+        for (i = 0; i < 4; i++)
+            o_knob(vis, i, i & 1 ? 12.0f : -6.0f, i & 2 ? -14.0f : -34.0f, 6.6f, tp);
+        o_horn();
+        break;
+    case TUBES:
+        for (i = 0; i < 13; i++) {               /* (each a six-sided bar: at this size it is round) */
+            f32 d = kd[i];
+            sd_circ(-69.0f + (f32)i * 11.5f, -41.0f, 3.9f, 6);
+            sd_ext(6.0f - 3.0f * d, 74.0f - (f32)i * 3.1f + 4.0f * d, 0.10f + 0.8f * d, 0.2f + 0.8f * d, 1.5f, 1.0f);
+        }
+        o_screen(vis, -50.0f, -19.0f, 34.0f, 26.0f);
+        for (i = 0; i < 4; i++)
+            o_knob(vis, i, -14.0f + (f32)i * 20.0f, -20.0f, 6.6f, 0.0f);
+        break;
+    case MARIMBA1:
+        o_screen(vis, -49.0f, -27.0f, 36.0f, 30.0f);
+        for (i = 0; i < 4; i++)
+            o_knob(vis, i, -6.0f + (f32)i * 22.0f, -33.0f, 7.0f, 0.0f);
+        break;
+    case HARMONICA1: o_harmonica(); o_top(vis, 1); break;
+    case HARP1:
+        o_screen(vis, -52.0f, -24.0f, 32.0f, 30.0f);
+        for (i = 0; i < 4; i++)
+            o_knob(vis, i, -20.0f + (f32)i * 19.0f, -34.0f, 6.2f, 0.0f);
+        break;
+    case VOICE5:
+        o_mouth(vis);
+        o_screen(vis, -50.0f, -21.0f, 34.0f, 28.0f);
+        for (i = 0; i < 4; i++)
+            o_knob(vis, i, -14.0f + (f32)i * 20.0f, -22.0f, 6.6f, 0.0f);
+        break;
     }
-    for (i = 0; i < 27; i++) {                   /* and the black ones on them */
-        f32 x, d, z0 = 18.0f, h = 6.0f;
-        if (WHITE_OF[i] >= 0)
-            continue;
-        x = (f32)(-WHITE_OF[i]) * KW - 2.7f;
-        d = clampf(kd[i], -0.1f, 1.2f);
-        q_side(x + 5.4f, z0, KL, KH - 1.0f, KH + h - 5.0f * d, KH + h, 0.0f, 1.2f, 0.8f);
-        q_top(x, KH + h - 5.0f * d, z0, 5.4f, KH + h, KL, 0.16f + 0.84f * sat(d), 1.3f, 1.0f);
-        q_front(x, KH - 1.0f, z0, 5.4f, h + 1.0f - 5.0f * d, 0.16f + 0.6f * sat(d), 1.3f, 1.0f);
-    }
-    q_front(-6.0f, -12.0f, 0.0f, w + 12.0f, 11.0f, 0.06f + 0.12f * hit_o, 2.2f, 1.0f);   /* the case's front, under them */
-    g_text(px(2.0f, 0.0f), py(-3.6f, 0.0f), "OM-1", 5.6f, 1.2f, 1.0f, 0);
+    if (v == MARIMBA1)
+        o_marimba(dt);
+    else
+        o_keys(side);
+    if (v == HARP1)
+        o_harp();
 }
 
 const InstDef inst_orig = {
     "ORIG",
     {176, 180, 186},
     {"BRIGHT", "LENGTH", "VIBE", "CHORUS"},
-    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1"},
+    {"E.PIANO 1", "BASS 1", "BRASS 1", "TUB BELLS", "MARIMBA", "HARMONICA", "CLAV 1", "HARP 1", "VOICE 5"},
     {{50, 50, 0, 25}, 0, {0, 50, 100, 72}, {0, 55, 0, 0}, {8, 3, 18, 50}, {0, 3, 1, 60}, {0, 0, 0}},
     0.1f,
     orig_block, orig_note, orig_render, orig_post, orig_draw,

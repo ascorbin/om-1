@@ -223,6 +223,18 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("  ok loop_size == %u\n", (unsigned)size);
         return 1;
     }
+    if (!strcmp(cmd, "expect") && !strcmp(a, "song")) {        /* expect song N: the slot in hand, 1..8 */
+        if (h1_slot() + 1 != atoi(b)) {
+            printf("FAIL expect song %s, got %d\n", b, h1_slot() + 1);
+            exit(1);
+        }
+        printf("  ok song %d\n", h1_slot() + 1);
+        return 1;
+    }
+    if (!strcmp(cmd, "songs")) {                 /* songs: SONGS up, whatever is in hand */
+        h1_control_set(H1_ENC_PRESET, h1_instrument_count());
+        return 1;
+    }
     if (!strcmp(cmd, "ring")) {                  /* ring: where the loop's record is, and each slot's fill */
         ring_dump();
         return 1;
@@ -532,6 +544,171 @@ static void ring_step(void)
     }
 }
 
+/* ---- SONGS: eight whole recordings (OM-1, core/songs.c) -----------------------------------------
+ * A slot is six sectors of the data area, under the ring's: a header page (magic, the record's length and CRC-32, what
+ * the screen shows of it) and the record after it (h1_rec_read). The song in hand lives in RAM and in the ring, as the
+ * loop always has; it is written to its slot when the slot is left (or on SAVE), and only if it differs from what is
+ * there. The sequencer has stopped by then and the sound has died away, since erasing stalls it. The order keeps a
+ * power-off harmless at any point: the ring has the song in hand, whole, before its slot is erased, the header goes in
+ * last, and which slot is in hand is part of what the ring saves, so the two never disagree. */
+#define SONG_SECT 6u
+#define SONG_BYTES (SONG_SECT * 4096u)
+#define SONG_BASE (RING_BASE - H1_NSLOTS * SONG_BYTES - 0x1000u)     /* 0x97000..0xC6FFF (0xC7000: spare) */
+#define SONG_REC 0x31474E53u             /* "SNG1" */
+#define SONG_BODY 256u
+#define SONG_PAGES 8u                    /* pages written a frame */
+typedef char song_fits_a_slot[H1_REC_MAX <= SONG_BYTES - SONG_BODY ? 1 : -1];
+typedef char songs_in_the_data_area[SONG_BASE >= PLAT_DATA_LO ? 1 : -1];
+enum { SV_IDLE, SV_WAIT, SV_ERASE, SV_WRITE, SV_TURN };
+static struct {
+    uint8_t st, to, tries, copy;         /* to: the slot being written */
+    uint32_t wait, at, len, crc;
+} sv;
+static uint32_t song_off(int s) { return SONG_BASE + (uint32_t)s * SONG_BYTES; }
+
+static const uint8_t *song_rec(int s, uint32_t *n)      /* a slot's record, its header whole; 0: none */
+{
+    const uint8_t *h = plat_data(song_off(s));
+    if (!h || rd32(h) != SONG_REC || rd32(h + 4) < 12u || rd32(h + 4) > H1_REC_MAX)
+        return 0;
+    *n = rd32(h + 4);
+    return h + SONG_BODY;
+}
+
+static uint32_t song_crc(uint32_t len)                  /* of the song in hand */
+{
+    uint8_t b[64];
+    uint32_t c = 0xFFFFFFFFu, at, k;
+    for (at = 0; at < len; at += k) {
+        k = len - at < sizeof b ? len - at : (uint32_t)sizeof b;
+        h1_rec_read(at, b, k);
+        c = crc32_run(c, b, k);
+    }
+    return ~c;
+}
+
+static void songs_start(void)                           /* before the sound: what each slot holds */
+{
+    int i;
+    sv.st = SV_IDLE;
+    for (i = 0; i < H1_NSLOTS; i++) {
+        uint32_t n;
+        const uint8_t *p = song_rec(i, &n);
+        h1_slot_told(i, p && crc32_of(p, n) == rd32(p - SONG_BODY + 8) ? p - SONG_BODY + 16 : 0);
+    }
+}
+
+static void song_end(int ok)
+{
+    sv.st = SV_IDLE;
+    h1_slot_done(ok);
+}
+
+/* one slot's writing begun: nothing to do if it holds the very same, or there is nothing to put in it */
+static void song_put(int slot)
+{
+    uint32_t n;
+    const uint8_t *p = song_rec(slot, &n);
+    sv.to = (uint8_t)slot;
+    sv.len = h1_rec_size();
+    sv.crc = song_crc(sv.len);
+    sv.at = 0;
+    sv.st = SV_ERASE;
+    if (h1_rec_empty()) {
+        sv.len = 0;                                     /* (its header erased, and that is all) */
+        if (!p)
+            sv.st = SV_TURN;
+    } else if (p && n == sv.len && rd32(p - SONG_BODY + 8) == sv.crc && crc32_of(p, n) == sv.crc)
+        sv.st = SV_TURN;
+}
+
+static void songs_step(void)
+{
+    static uint8_t page[RING_PAGE];
+    int copy, ask = h1_slot_ask(&copy), k;
+    if (ask < 0) {
+        sv.st = SV_IDLE;
+        return;
+    }
+    switch (sv.st) {
+    case SV_IDLE:
+        sv.st = SV_WAIT;
+        sv.wait = sv.tries = 0;
+        sv.copy = (uint8_t)copy;
+        break;
+    case SV_WAIT:                                       /* stopped, quiet, and the ring up to date */
+        for (k = 0; k < 6 && (ring.to >= 0 || h1_loop_dirty()); k++)
+            ring_step();
+        sv.wait++;
+        if (h1_loop_quiet() && ((ring.to < 0 && !h1_loop_dirty() && (h1_silent() || sv.wait > 90u)) || sv.wait > 600u))
+            song_put(h1_slot());
+        break;
+    case SV_ERASE: {                                    /* the header's sector first: from here on there is no record */
+        uint32_t need = sv.len ? (SONG_BODY + sv.len + 4095u) / 4096u : 1u;
+        if (plat_data_erase(song_off(sv.to) + sv.at * 4096u) != 0) {
+            song_end(0);
+            return;
+        }
+        h1_slot_told(sv.to, 0);
+        if (++sv.at >= need) {
+            sv.at = 0;
+            sv.st = sv.len ? SV_WRITE : SV_TURN;
+        }
+        break;
+    }
+    case SV_WRITE:
+        for (k = 0; k < (int)SONG_PAGES && sv.at < sv.len; k++) {
+            uint32_t n = sv.len - sv.at < RING_PAGE ? sv.len - sv.at : RING_PAGE;
+            h1_rec_read(sv.at, page, n);
+            if (plat_data_write(song_off(sv.to) + SONG_BODY + sv.at, page, n) != 0)
+                break;
+            sv.at += n;
+        }
+        if (sv.at < sv.len) {
+            if (k < (int)SONG_PAGES)
+                song_end(0);
+            return;
+        }
+        {
+            const uint8_t *p = plat_data(song_off(sv.to));
+            wr32(page, SONG_REC);
+            wr32(page + 4, sv.len);
+            wr32(page + 8, sv.crc);
+            wr32(page + 12, 0xFFFFFFFFu);
+            h1_slot_meta(page + 16);
+            if (p && crc32_of(p + SONG_BODY, sv.len) == sv.crc && plat_data_write(song_off(sv.to), page, 16u + H1_SLOT_META) == 0) {
+                h1_slot_told(sv.to, p + 16);
+                sv.st = SV_TURN;
+            } else if (++sv.tries < 3u)
+                song_put(sv.to);
+            else
+                song_end(0);
+        }
+        break;
+    case SV_TURN: {                                     /* the song is away: on to the one asked for */
+        uint32_t n = 0;
+        const uint8_t *p;
+        if (ask == h1_slot())
+            ;                                           /* (SAVE) */
+        else if (sv.copy && sv.to != ask) {
+            sv.tries = 0;
+            song_put(ask);
+            return;
+        } else if (sv.copy)
+            h1_slot_take(ask);
+        else {
+            p = song_rec(ask, &n);
+            if (p && crc32_of(p, n) != rd32(p - SONG_BODY + 8))
+                p = 0;
+            h1_rec_load(p, n, ask);
+        }
+        song_end(1);
+        break;
+    }
+    default: sv.st = SV_IDLE; break;
+    }
+}
+
 #ifdef PLAT_HOST
 static void ring_dump(void)
 {
@@ -557,8 +734,10 @@ void app_init(void)
 #if PLAT_USB_CH >= 8
     h1_stems(plat_usb_ch, PLAT_USB_CH_STRIDE);              /* USB audio's channels 3..10: four stereo stems */
 #endif
-    if (last_start_failed())
+    if (last_start_failed()) {
+        songs_start();
         return;
+    }
     h1_state(&size);
     n = size <= sizeof blob ? plat_store_load(OBJ_STATE, blob, sizeof blob) : -1;
     if (n > 0)
@@ -575,6 +754,7 @@ void app_init(void)
             ring_force = 1;
         }
     }
+    songs_start();
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -705,7 +885,7 @@ void app_ui_init(void)
 
 static void ex_step(void);
 static uint32_t dirty_ms;                   /* when the state was first waiting to be saved, with no note sounding */
-static int dirty_wait;
+static int dirty_wait, dirty_none;
 
 void app_frame(void)
 {
@@ -748,7 +928,9 @@ void app_frame(void)
         dirty_wait = 0;
         if (plat_store_save(OBJ_STATE, p, size) == 0)
             h1_state_saved();
-    } else
+    } else if (h1_slot_ask(&dirty_none) >= 0 || sv.st != SV_IDLE)
+        songs_step();                                       /* (SONGS: one away, another in) */
+    else
         ring_step();
 }
 

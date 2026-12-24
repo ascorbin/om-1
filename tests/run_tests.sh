@@ -15,6 +15,7 @@ out=app/build/host
 "$out/om1_host" tests/usbhost.txt "$out"
 # the loop kept through a power-off while it plays (#39), and one cut off in the middle of its save
 "$out/om1_host" tests/looppower.txt "$out"
+"$out/om1_host" tests/songs.txt "$out"
 # the loop out to a computer (0.3.1): the frames read back into a .mid, checked note for note
 rm -f "$out/export.syx"
 "$out/om1_host" tests/export.txt "$out"
@@ -47,10 +48,6 @@ ASAN_OPTIONS=detect_leaks=0 build/h1v022
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/ninth.c -o build/h1ninth -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1ninth
-# BARD's drone holds a moment after the playing stops and dies away, never cut off
-"${CC:-cc}" -std=c99 -O2 -ffp-contract=off -w core/*.c tests/drone.c -o build/h1drone -lm
-build/h1drone | tail -1
-# the loop's room and length: four layers on eight bars, 16 to 128 bars, a full loop, 0.2.2's loop read
 "${CC:-cc}" -std=c99 -O2 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/looper.c -o build/h1looper -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1looper
@@ -93,6 +90,11 @@ ASAN_OPTIONS=detect_leaks=0 build/om2
     core/*.c tests/songmode.c -o build/h1songmode -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1songmode
 # g_line against a distance worked out in floats at every pixel: never more than one ink level off
+
+# SONGS: eight recordings, put away and brought back; and a state of 0.02 (OM-1 0.03)
+"${CC:-cc}" -std=gnu99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/songs.c -o build/songs -lm
+ASAN_OPTIONS=detect_leaks=0 build/songs
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/gfx.c tests/lines.c -o build/h1lines -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1lines
