@@ -47,8 +47,11 @@ lcd_panel = true
 # firmware.json, for firmware hubs (base/docs/FIRMWARE-JSON.md): the build writes it from these
 title = "OM-1"
 tagline = "Seventeen animated instruments and eight songs, played with touch velocity"
-# no repository of its own yet: this is h1's, which OM-1 is made from. Change it before OM-1 is published.
-repo = "https://github.com/jakehandy/h1"
+# OM-1 is made from h1: https://github.com/jakehandy/h1
+repo = "https://github.com/ascorbin/om-1"
+site = "https://owimahn.de/om-1/"
+install = "https://owimahn.de/om-1/"
+screenshot = "docs/img/om1.png"
 licence = "MIT"
 credits = "OM-1 is made from h1 by Jake Handy (MIT) and plays its keys with the velocity settings of CTL-1 by Charles Vestal, from fm1-base (MPL-2.0). fm1-base and felucca-bsp come from Felucca by Leo Kuroshita, Hügelton Instruments."
 author = "Owi Mahn"

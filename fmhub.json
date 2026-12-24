@@ -1,0 +1,15 @@
+{
+  "author": "Owi Mahn",
+  "what": "Seventeen instruments, each a full-screen animated picture you play, with velocity from the FM-1's own keys. ACID is a spinning lemon, ORIG plays nine FM voices. Loops in layers, steps, eight song slots, arpeggiator and metronome. Made from h1 by Jake Handy.",
+  "kinds": [
+    "synth"
+  ],
+  "image": "docs/img/om1.png",
+  "color": "#B8FF1A",
+  "video": "https://owimahn.de/wp-content/uploads/2026/12/om1-v0-06.mp4",
+  "cheat": "https://owimahn.de/om-1/#om1-taste",
+  "sounds": "licensed: M-VAVE fm1_open factory voices, Apache-2.0, and CC0 recordings from Karoryfer Samples, Versilian VCSL, sfzinstruments and Discord SFZ GM Bank, credited in docs/SAMPLES.md",
+  "devices": [
+    "m-vave-fm-1"
+  ]
+}

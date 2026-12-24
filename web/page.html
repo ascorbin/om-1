@@ -1,0 +1,188 @@
+<style>
+#om1{--k:#1a120b;--d:#5d4c3c;--y:#ffe14d;--r:#a3271b;--l:#d9d2c8;box-sizing:border-box;width:min(760px,calc(100vw - 32px));color:var(--k);font:16px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;text-align:left}
+#om1 *{box-sizing:border-box}
+#om1 p,#om1 li,#om1 td,#om1 th,#om1 summary,#om1 label,#om1 dt,#om1 dd{font:inherit;color:inherit;letter-spacing:0}
+#om1 p{margin:0 0 14px;max-width:66ch}
+#om1 h2,#om1 h3{font-family:inherit;color:var(--k);letter-spacing:0;text-transform:none;line-height:1.2;font-weight:700;padding:0;border:0;background:none}
+#om1 h2{font-size:27px;margin:52px 0 14px}
+#om1 h3{font-size:19px;margin:30px 0 8px}
+#om1 ol,#om1 ul{margin:0 0 16px;padding:0 0 0 22px;max-width:66ch}
+#om1 ol{list-style:decimal}#om1 ul{list-style:disc}
+#om1 li{margin:0 0 6px}
+#om1 b,#om1 strong{font-weight:700}
+#om1 a{color:var(--k);text-decoration:underline;text-underline-offset:2px}
+#om1 .lead{font-size:19px;line-height:1.45}
+#om1 .small{font-size:14px;color:var(--d)}
+#om1 video{display:block;width:100%;max-width:360px;height:auto;background:#000;border-radius:14px;margin:22px 0}
+#om1 .om1-nav{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:0 0 8px;list-style:none;max-width:none}
+#om1 .om1-nav li{margin:0;list-style:none}
+#om1 .om1-box{background:var(--k);color:#fff;border-radius:14px;padding:24px;margin:0 0 18px}
+#om1 .om1-box .small{color:#d8cfc2}
+#om1 .om1-box a{color:var(--y)}
+#om1 button{font:700 16px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:none;letter-spacing:0;background:var(--y);color:#1a120b;border:0;border-radius:8px;padding:13px 22px;min-height:44px;cursor:pointer;box-shadow:none;text-shadow:none;width:auto;height:auto}
+#om1 button:disabled{opacity:.45;cursor:default}
+#om1 button.plain{background:none;color:inherit;border:1px solid currentColor}
+#om1 :focus-visible{outline:3px solid #1f6fd1;outline-offset:2px}
+#om1 progress{display:block;width:100%;height:10px;margin:18px 0 10px;accent-color:var(--y)}
+#om1 #om1-status{min-height:1.55em;margin:0}
+#om1 #om1-alert{margin:8px 0 0;font-weight:700;color:#ffb3a3}
+#om1 #om1-alert:empty,#om1 #om1-log:empty{display:none}
+#om1 #om1-log{font:12px/1.4 Menlo,Consolas,monospace;white-space:pre-wrap;max-height:11em;overflow:auto;background:none;border:1px solid #6b5b4c;color:#d8cfc2;border-radius:6px;padding:8px;margin:14px 0 0}
+#om1 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#om1 .om1-port{display:flex;gap:12px;align-items:center;margin:0 0 8px}
+#om1 [hidden]{display:none!important}
+#om1 .om1-inst{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:26px 20px;margin:20px 0 0;padding:0;list-style:none;max-width:none}
+#om1 .om1-inst li{list-style:none;margin:0;font-size:14px;line-height:1.45}
+#om1 .om1-pic{display:block;width:100%;aspect-ratio:1;border-radius:10px;background-color:#000;background-size:600% 300%;margin:0 0 8px}
+#om1 .om1-inst b{display:block;font-size:17px}
+#om1 .om1-inst span.k{display:block;color:var(--d)}
+#om1 table{width:100%;border-collapse:collapse;margin:0 0 18px;border:0;font-size:15px;background:none}
+#om1 th,#om1 td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border:0;border-bottom:1px solid var(--l);background:none}
+#om1 th{font-weight:700;width:34%}
+#om1 dialog{max-width:460px;width:calc(100vw - 32px);border:0;border-radius:14px;padding:24px;background:#fff;color:var(--k);box-shadow:0 8px 40px rgba(0,0,0,.4)}
+#om1 dialog::backdrop{background:rgba(0,0,0,.55)}
+#om1 dialog h3{margin:0 0 12px}
+#om1 .opt{display:flex;gap:10px;align-items:flex-start}
+#om1 .opt input{margin:4px 0 0;width:20px;height:20px;flex:none}
+#om1 .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;margin:20px 0 0}
+#om1 input[type=file]{font:inherit;font-size:14px;max-width:100%;color:inherit;margin:6px 0}
+@media(max-width:480px){#om1 .om1-inst{grid-template-columns:1fr 1fr;gap:20px 12px}#om1 .om1-box{padding:18px}#om1 th{width:40%}}
+#om1 b,#om1 strong{color:inherit}
+#om1 ol,#om1 ul,#om1 li{border:0;background:none;text-indent:0}
+#om1 li{padding:0;list-style-position:outside}
+#om1 li::before{content:none}
+#om1 a{border:0;background:none;font-weight:inherit}
+#om1 input[type=file]{border:0;background:none;padding:0;width:auto}
+#om1 .om1-top{max-width:min(350px,100%)}
+</style>
+<div id="om1" lang="de" data-fw="{{FW}}">
+<div class="om1-top">
+<p class="lead">OM-1 ist eine eigene Firmware für den Synthesizer M-VAVE FM-1: 17 Instrumente mit bewegten Bildern, Tasten mit Anschlag, ein Looper mit Ebenen und acht Songs. Hier lässt sie sich direkt aus dem Browser installieren.</p>
+<ul class="om1-nav"><li><a href="#om1-inst">Installieren</a></li><li><a href="#om1-anl">Anleitung</a></li><li><a href="#om1-taste">Alle Tasten</a></li><li><a href="#om1-zur">Zurück zum Original</a></li><li><a href="#om1-dl">Downloads und Lizenzen</a></li></ul>
+<video controls playsinline preload="metadata" poster="{{POSTER}}" src="{{VIDEO}}" aria-label="Video vom Bildschirm des OM-1 mit Ton: Startbild, ORIG, ACID und SONGS"></video>
+</div>
+
+<h2 id="om1-inst">Installieren</h2>
+<p>Du brauchst einen M-VAVE FM-1 (nicht den SMK-37), ein USB-Kabel, das auch Daten überträgt, und einen Computer mit Chrome oder Edge.</p>
+<ol>
+<li><strong>Sichere zuerst deine Arbeit.</strong> Presets, Projekte und Samples der bisherigen Firmware können beim Installieren verloren gehen. Sichere sie vorher mit deren eigener Backup-Funktion.</li>
+<li>Lade den FM-1 auf. Läuft darauf eine Originalfirmware vor V15, bring sie zuerst mit <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">M-VAVEs Updater</a> auf V15 oder neuer.</li>
+<li>Verbinde den eingeschalteten FM-1 direkt mit dem Computer und schließe andere Programme, die MIDI benutzen.</li>
+<li>Drück „OM-1 installieren“ und erlaube dem Browser den Zugriff auf MIDI-Geräte.</li>
+</ol>
+<div class="om1-box">
+<p><strong>OM-1 v0.06</strong></p>
+<p><button type="button" id="om1-go" disabled>OM-1 installieren</button></p>
+<p class="small">Zieh das Kabel nicht ab und schalte den FM-1 nicht aus, bis hier „Fertig“ steht. Das kann einige Minuten dauern.</p>
+<label class="sr" for="om1-bar">Fortschritt</label>
+<progress id="om1-bar" max="100" value="0"></progress>
+<p id="om1-status" role="status">Der Installer braucht JavaScript.</p>
+<p id="om1-alert" role="alert"></p>
+<div id="om1-portpick" hidden>
+<h3 style="color:#fff">Heißt der FM-1 am Computer anders?</h3>
+<p class="small">Manche Computer zeigen ihn unter dem Namen eines anderen Geräts. Steht er in dieser Liste, drück daneben auf „Versuchen“.</p>
+<div id="om1-portlist"></div>
+<p id="om1-pickstatus" role="status"></p>
+</div>
+<pre id="om1-log"></pre>
+</div>
+<p class="small">OM-1 ist ein experimentelles Projekt in einer frühen Version und kann Fehler haben. Die Installation geschieht auf eigene Gefahr und ohne Gewähr. OM-1 hat mit M-VAVE nichts zu tun.</p>
+
+<h3>Wenn etwas hängt</h3>
+<ul>
+<li><strong>Die Installation bricht ab:</strong> Kabel ab- und wieder anstecken, dann noch einmal auf „OM-1 installieren“. Der FM-1 wartet so lange im Update-Modus.</li>
+<li><strong>OM-1 startet nicht:</strong> Nach zwei Fehlstarts erscheint SAFE MODE. Ton gibt es dann keinen, aber USB geht, und du kannst neu installieren.</li>
+<li><strong>Gar nichts geht mehr:</strong> Halte REC beim Einschalten gedrückt und öffne die <a href="https://thefirmwarehub.com/tools/rescue/" target="_blank" rel="noopener">Rettungsseite des Firmware Hub</a> (englisch).</li>
+</ul>
+
+<h2 id="om1-anl">Anleitung</h2>
+<h3>Der erste Ton</h3>
+<ol>
+<li>Einschalten. Nach vier Sekunden Startbild mit kleiner Tonfolge kannst du spielen.</li>
+<li>Mit PRESETS wählst du das Instrument, mit ALGORITHM einen seiner Klänge.</li>
+<li>KNOB 1 bis 4 verändern den Klang und das Bild. Jeder Klang merkt sich seine eigene Einstellung.</li>
+<li>SELECT stellt das Tempo ein, MASTER die Lautstärke. OCT − und OCT + wechseln die Oktave.</li>
+</ol>
+<p>Einstellungen speichern sich von selbst. Ist ein Klang verdreht, setzt langes Drücken auf SAVE ihn zurück.</p>
+
+<h3>Die Instrumente</h3>
+<ul class="om1-inst">{{INST}}</ul>
+
+<h3>Anschlag</h3>
+<p>Die Tasten reagieren darauf, wie fest du spielst. Bei ACID setzt ein harter Anschlag den Akzent. Zum Einstellen drück SEQ, dreh SELECT drei Schritte weiter bis zur Seite PLAY und dreh KNOB 3 (KEY VEL): SOFT, TOUCH, HARD oder ein fester Wert.</p>
+
+<h3>Aufnehmen</h3>
+<ol>
+<li>REC drücken: Die Aufnahme ist scharf und beginnt mit dem ersten Ton.</li>
+<li>Noch einmal REC: Der Loop schließt sich und läuft.</li>
+<li>Anderes Instrument wählen, wieder REC, dazuspielen: Das wird eine neue Ebene (LAYER) mit eigenem Klang. Bis zu 16 sind möglich.</li>
+<li>PLAY stoppt und startet alles.</li>
+</ol>
+<p>Halte PLAY gedrückt, um die Ebenen zu sehen. Jede weiße Taste ist dann eine Ebene: antippen schaltet sie stumm, halten spielt sie allein, halten und SELECT drehen ändert ihre Lautstärke.</p>
+<p><strong>Löschen:</strong> REC gedrückt halten. Es erscheint HOLD ON TO CLEAR, nach 1,6 Sekunden sind die Aufnahmen mit dem gewählten Klang gelöscht. Hältst du bis zur Frage TAP REC: CLEAR ALL, löscht ein weiterer Druck auf REC alles.</p>
+
+<h3>Schritt für Schritt</h3>
+<p>SEQ gedrückt halten wechselt zwischen LOOP und STEP. In STEP schaltet REC das Schreiben ein: Jede Taste setzt einen Ton und geht einen Schritt weiter, EDIT lässt eine Pause, SELECT wandert durch die Schritte. Loop und Steps spielen zusammen.</p>
+
+<h3>Metronom</h3>
+<p>GLO gedrückt halten schaltet um: CLICK REC (nur beim Aufnehmen), CLICK ON (immer, wenn der Sequencer läuft) und CLICK OFF.</p>
+
+<h3>Acht Songs</h3>
+<p>HOME gedrückt halten öffnet SONGS, noch einmal halten führt zurück zum Instrument. Jeder der acht Plätze behält eine ganze Aufnahme mit allen Ebenen, Steps, Tempo und Klangeinstellungen, auch nach dem Ausschalten.</p>
+<table>
+<tr><th scope="row">Song wählen</th><td>ALGORITHM drehen oder eine der ersten acht weißen Tasten</td></tr>
+<tr><th scope="row">KNOB 1 bis 4</th><td>TEMPO, SWING, BARS (Takte), CLICK</td></tr>
+<tr><th scope="row">Song kopieren</th><td>EDIT halten und die weiße Taste eines leeren Platzes drücken</td></tr>
+<tr><th scope="row">Song löschen</th><td>REC halten, dann REC antippen</td></tr>
+</table>
+<p>Zum Aufnehmen wählst du in SONGS einen Platz, gehst zurück zum Instrument und spielst los. Beim Wechseln sichert OM-1 den Song von selbst, die Musik hält dabei kurz an.</p>
+
+<h3>Am Computer</h3>
+<p>Über USB erscheint OM-1 als MIDI-Gerät und als Audio-Eingang mit zehn Kanälen: 1 und 2 sind der ganze Mix, 3 bis 10 einzelne Instrumente ohne Effekte. So lässt sich alles direkt in eine Musiksoftware aufnehmen. Hältst du OCT − und OCT + eine Sekunde lang, kannst du stattdessen ein USB-MIDI-Keyboard anschließen. Es braucht eine eigene Stromversorgung.</p>
+
+<h2 id="om1-taste">Alle Tasten</h2>
+<table>
+<tr><th scope="row">PRESETS</th><td>Instrument, ganz am Ende SONGS</td></tr>
+<tr><th scope="row">ALGORITHM</th><td>Klang des Instruments</td></tr>
+<tr><th scope="row">KNOB 1 bis 4</th><td>Klang formen; auf einer Einstellungsseite deren vier Spalten</td></tr>
+<tr><th scope="row">SELECT</th><td>Tempo; auf einer Einstellungsseite die nächste Seite; beim Schreiben in STEP der Schritt</td></tr>
+<tr><th scope="row">FX, ENV, LFO, GLO, ARP, SEQ</th><td>Einstellungsseite öffnen, noch einmal drücken schließt sie</td></tr>
+<tr><th scope="row">SEQ halten</th><td>LOOP oder STEP</td></tr>
+<tr><th scope="row">GLO halten</th><td>Metronom umschalten</td></tr>
+<tr><th scope="row">SEQ + REC</th><td>LAYERS (Ebenen) aus und ein</td></tr>
+<tr><th scope="row">PLAY halten</th><td>Ebenen zeigen</td></tr>
+<tr><th scope="row">PLAY halten, dann OCT +</th><td>Die gerade hörbaren Ebenen werden ein Songteil (bis zu 16)</td></tr>
+<tr><th scope="row">PLAY halten, dann OCT −</th><td>Letzten Songteil entfernen</td></tr>
+<tr><th scope="row">PLAY halten, dann EDIT</th><td>Songteile nacheinander abspielen, ein oder aus</td></tr>
+<tr><th scope="row">REC halten</th><td>Löschen, mit Ankündigung</td></tr>
+<tr><th scope="row">EDIT</th><td>Knopfwerte dauerhaft anzeigen; mit gehaltenem EDIT stellt MASTER die Lautstärke des Instruments ein</td></tr>
+<tr><th scope="row">HOME halten</th><td>SONGS und zurück; zwei Sekunden: alle Töne aus</td></tr>
+<tr><th scope="row">SAVE halten</th><td>Klang zurücksetzen; zwei Sekunden: das Instrument; vier Sekunden: alle Instrumente (Aufnahmen bleiben)</td></tr>
+<tr><th scope="row">OCT − und OCT +</th><td>Zusammen antippen: mittlere Oktave; eine Sekunde halten: USB für ein Keyboard</td></tr>
+</table>
+
+<h2 id="om1-zur">Zurück zum Original</h2>
+<p>Du kannst jederzeit M-VAVEs Firmware wieder aufspielen. Songs und Einstellungen von OM-1 können dabei verloren gehen.</p>
+<ol>
+<li>Lade M-VAVEs Datei herunter: <a href="https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc">FM-1.fwsc</a></li>
+<li><label for="om1-stockfile">Wähle die heruntergeladene Datei aus:</label><br><input type="file" id="om1-stockfile" accept=".fwsc"></li>
+<li>Verbinde den FM-1 über USB und drück den Knopf. Der Fortschritt steht oben im Installer.</li>
+</ol>
+<p><button type="button" id="om1-stockgo" disabled>Originalfirmware installieren</button></p>
+<p id="om1-stockstatus" role="status"></p>
+
+<h2 id="om1-dl">Downloads und Lizenzen</h2>
+<ul>
+<li><a href="{{FW}}">Firmware OM-1 v0.06</a> (ZIP mit der .fwsc-Datei, 0,6 MB)</li>
+<li><a href="{{SRC}}">Quellcode OM-1 v0.06</a> (ZIP, 0,7 MB)</li>
+</ul>
+<p class="small">OM-1 von Owi Mahn baut auf <a href="https://github.com/jakehandy/h1" target="_blank" rel="noopener">h1</a> von Jake Handy auf (MIT). Darin stecken <a href="https://github.com/charlesvestal/fm1-base" target="_blank" rel="noopener">fm1-base</a> mit der Anschlagserkennung aus <a href="https://github.com/charlesvestal/fm1-ctl" target="_blank" rel="noopener">CTL-1</a> von Charles Vestal und <a href="https://github.com/hugelton/felucca-bsp" target="_blank" rel="noopener">felucca-bsp</a> von Leo Kuroshita, Hügelton Instruments (beide MPL-2.0). Klänge von ORIG stammen teils aus M-VAVEs <a href="https://github.com/m-vave/fm1_open" target="_blank" rel="noopener">fm1_open</a>, Hüllkurven und Algorithmen folgen msfa und Dexed (Apache-2.0). Der Installer auf dieser Seite ist eine deutsche Fassung des Installers aus fm1-base (MPL-2.0); sein Quelltext liegt im Quellcode-ZIP. M-VAVE und FM-1 sind Marken ihrer Inhaber.</p>
+
+<dialog id="om1-confirm" aria-labelledby="om1-confirmh"><form method="dialog">
+<h3 id="om1-confirmh">Vor dem Installieren</h3>
+<p>Das Installieren kann löschen, was auf dem FM-1 gespeichert ist.</p>
+<p class="opt"><input type="checkbox" id="om1-bakok"><label for="om1-bakok">Ich habe meine Arbeit gesichert oder brauche nichts davon.</label></p>
+<p>Während des Schreibens zeigt der FM-1 UPDATING oder bleibt dunkel. Zieh das Kabel nicht ab und schalte ihn nicht aus, bis hier „Fertig“ steht.</p>
+<div class="row"><button type="submit" class="plain" value="cancel">Abbrechen</button><button type="submit" id="om1-confirmgo" value="go" disabled>Installieren</button></div>
+</form></dialog>
+</div>

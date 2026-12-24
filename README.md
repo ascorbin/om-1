@@ -1,4 +1,21 @@
-# OM-1 v0.06
+# OM-1
+
+Firmware for the M-VAVE FM-1 by Owi Mahn: seventeen instruments, each a full-screen animated picture you play, with
+velocity from the FM-1's own keys, loops in layers, steps and eight song slots. Two instruments are new: **ACID**, a
+spinning lemon, and **ORIG**, nine FM voices.
+
+OM-1 is made from [h1](https://github.com/jakehandy/h1) 0.4.0 by Jake Handy, with the key velocity of
+[CTL-1](https://github.com/charlesvestal/fm1-ctl) by Charles Vestal.
+
+- **Install and manual (German):** [owimahn.de/om-1](https://owimahn.de/om-1/), in Chrome or Edge
+- **Back up first.** OM-1 can't read other firmwares' projects, presets or samples, and installing it may erase them.
+- Community firmware with no warranty. It has nothing to do with M-VAVE.
+
+<img src="docs/img/om1.png" width="240" alt="The start-up picture: a lemon slice with OM-1 on it">
+
+---
+
+## OM-1 v0.06 (deutsch)
 
 Firmware für den M-VAVE FM-1. OM-1 ist [h1](https://github.com/jakehandy/h1) 0.4.0 von Jake Handy mit der
 Anschlagserkennung aus [CTL-1](https://github.com/charlesvestal/fm1-ctl) von Charles Vestal und zwei eigenen Instrumenten.

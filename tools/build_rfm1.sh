@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/h1.rfm1: the core as a WebAssembly module behind the fm1core ABI (port/rfm1), the file the
+# Builds dist/om1.rfm1: the core as a WebAssembly module behind the fm1core ABI (port/rfm1), the file the
 # FM-1 browser simulator (github.com/jakehandy/fm1-browser-simulator) and other .rfm1 hosts load.
 # Needs clang 18 or newer with the wasm32 target and wasm-ld. No emscripten, no libc.
 #   tools/build_rfm1.sh [VERSION]
